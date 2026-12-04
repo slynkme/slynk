@@ -253,7 +253,7 @@ func TestReplyKeysGolden(t *testing.T) {
 // compact notice, then as a reply.
 func openAny(key *InboxKey, stream []byte) (opened, error) {
 	m := newHalf(stream)
-	if o, err := openCompact(key, m); err == nil {
+	if o, _, err := openCompact(key, m); err == nil {
 		return o, nil
 	}
 	return openReply(key, m)
@@ -354,7 +354,6 @@ func TestNoticeJobPieces(t *testing.T) {
 		reply  *ReplyKeys
 		pieces int
 	}{
-		{a.Address, nil, nil, 1},
 		{a.Address4, nil, nil, 2},
 		{a.Address4, &From{Key: b}, nil, 2},
 		{a.Address, &From{Key: b}, keys, 1},
@@ -375,6 +374,41 @@ func TestNoticeJobPieces(t *testing.T) {
 			// Only a notice of two messages is ever sent apart.
 			if (job.apart != nil) != (apart && c.pieces == 2) {
 				t.Errorf("to %d bytes, reply %v, apart %v: sent apart %v", len(c.to.Bytes()), c.reply != nil, apart, job.apart != nil)
+			}
+		}
+	}
+}
+
+// Nothing is sent sealed with X25519 alone: a compact address takes only a
+// reply, which reply keys seal as well.
+func TestNoticeJobRefusesClassical(t *testing.T) {
+	a, b := testKey(t, 1), testKey(t, 2)
+	keys, err := a.replyKeysFor(b.Address)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		name  string
+		to    *InboxAddress
+		from  *From
+		reply *ReplyKeys
+		want  error
+	}{
+		{"compact, anonymous", a.Address, nil, nil, ErrClassicalAddress},
+		{"compact, with the sender's inbox", a.Address, &From{Key: b}, nil, ErrClassicalAddress},
+		{"the compact address worked out from the quantum-safe one", a.Address4.Compact(), nil, nil, ErrClassicalAddress},
+		{"compact, as a reply", a.Address, &From{Key: b}, keys, nil},
+		{"quantum-safe, anonymous", a.Address4, nil, nil, nil},
+		{"quantum-safe, with the sender's inbox", a.Address4, &From{Key: b}, nil, nil},
+		{"quantum-safe, as a reply", a.Address4, &From{Key: b}, keys, nil},
+	} {
+		if err := CheckSendable(c.to, c.reply); err != c.want {
+			t.Errorf("%s: CheckSendable gave %v, want %v", c.name, err, c.want)
+		}
+		for _, apart := range []bool{false, true} {
+			job, err := newNoticeJob(c.to, NoticeText, []byte("hi"), c.from, c.reply, msgLen, apart)
+			if err != c.want || (err != nil) != (job == nil) {
+				t.Errorf("%s, apart %v: newNoticeJob gave %v, want %v", c.name, apart, err, c.want)
 			}
 		}
 	}
@@ -553,7 +587,7 @@ func TestReplyRejects(t *testing.T) {
 	if _, err := openReply(a, newHalf(plain)); err == nil {
 		t.Error("a compact notice opened as a reply")
 	}
-	if _, err := openCompact(a, newHalf(good)); err == nil {
+	if _, _, err := openCompact(a, newHalf(good)); err == nil {
 		t.Error("a reply opened as a compact notice")
 	}
 }

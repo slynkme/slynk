@@ -4,8 +4,9 @@ package main
 //
 //	slynk-cli inbox new                    prints a new inbox's 12 words and addresses
 //	slynk-cli inbox send ADDRESS TEXT...   sends each TEXT as its own message, to
-//	                                       either address (the quantum-safe one in a
-//	                                       file with @FILE, as it's 1,726 characters)
+//	                                       a quantum-safe address (in a file with
+//	                                       @FILE, as it's 1,726 characters), or to a
+//	                                       compact one as a reply, with -reply
 //	slynk-cli inbox send [-apart] ADDRESS TEXT...
 //	                                       -apart sends a message to a quantum-safe
 //	                                       address as its two messages one at a
@@ -87,6 +88,9 @@ func runInbox(args []string) {
 			}
 		}
 		addr := parseInboxAddress(rest[0])
+		if err := transfer.CheckSendable(addr, reply); err != nil {
+			fail(err) // before connecting
+		}
 		name := shortAddress(addr)
 		c := connect()
 		defer c.Close()
@@ -158,7 +162,8 @@ func runInbox(args []string) {
 		}, progress)
 		time.Sleep(listen)
 		s.Close()
-		logf("done: %d messages, %d others' messages at the same labels, %d copies sent again dropped", found, s.Others(), s.Copies())
+		logf("done: %d messages, %d others' messages at the same labels, %d copies sent again dropped, %d sent the older way dropped",
+			found, s.Others(), s.Copies(), s.Classical())
 	default:
 		inboxUsage()
 	}

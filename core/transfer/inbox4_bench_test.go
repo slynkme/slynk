@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"gitlab.com/elixxir/client/v4/cmix/identity/receptionID"
-	"gitlab.com/elixxir/client/v4/cmix/rounds"
 	"gitlab.com/elixxir/primitives/format"
 	"gitlab.com/xx_network/primitives/id"
 )
@@ -132,7 +131,7 @@ func BenchmarkReplyOpen(b *testing.B) {
 	}
 	for b.Loop() {
 		m := newHalf(streams[0])
-		if _, err := openCompact(k, m); err == nil {
+		if _, _, err := openCompact(k, m); err == nil {
 			b.Fatal("a reply opened as a compact notice")
 		}
 		if _, err := openReply(k, m); err != nil {
@@ -168,7 +167,7 @@ func BenchmarkInboxJunk(b *testing.B) {
 	}
 	i := 0
 	for b.Loop() {
-		s.Process(msgs[i%len(msgs)], nil, nil, none, rounds.Round{ID: id.Round(i / 16)})
+		s.Process(msgs[i%len(msgs)], nil, nil, none, roundAt(id.Round(i/16), testSent))
 		i++
 	}
 }
@@ -178,7 +177,7 @@ func BenchmarkInboxJunkCompactOnly(b *testing.B) {
 	k := benchKey(b)
 	stream := counterBytes("junk", streamLen)
 	for b.Loop() {
-		if _, err := openCompact(k, newHalf(stream)); err == nil {
+		if _, _, err := openCompact(k, newHalf(stream)); err == nil {
 			b.Fatal("junk opened")
 		}
 	}
@@ -213,7 +212,7 @@ func BenchmarkInbox4FloodedRound(b *testing.B) {
 		s.found = func(Notice) { found++ }
 		b.StartTimer()
 		for _, m := range msgs {
-			s.Process(m, nil, nil, none, rounds.Round{ID: id.Round(round)})
+			s.Process(m, nil, nil, none, roundAt(id.Round(round), testSent))
 		}
 		if found != 1 {
 			b.Fatalf("found %d notices", found)

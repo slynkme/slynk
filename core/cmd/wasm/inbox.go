@@ -65,6 +65,8 @@ func errorCode(err error) string {
 		return "name"
 	case errors.Is(err, transfer.ErrReplyKeys):
 		return "reply-keys"
+	case errors.Is(err, transfer.ErrClassicalAddress):
+		return "old-address"
 	case errors.Is(err, errNoInbox):
 		return "no-inbox"
 	case errors.Is(err, errNoticeStopped):
@@ -81,8 +83,8 @@ func addressJS(k *transfer.InboxKey) map[string]any {
 	return map[string]any{"address": bytesToJS(k.Address.Bytes()), "address4": bytesToJS(k.Address4.Bytes())}
 }
 
-// inboxAddress checks an address of either kind that someone opened, before
-// they write to it.
+// inboxAddress checks an address of either kind that someone opened (a
+// compact one is an inbox, though only a reply can be sent to it).
 func inboxAddress(_ js.Value, args []js.Value) any {
 	b := bytesArg(args, 0)
 	return promise(func() (any, error) {
@@ -259,7 +261,8 @@ func replyArg(args []js.Value, i int) (*transfer.ReplyKeys, error) {
 	return transfer.ParseReplyKeys(bytesArg(args, i))
 }
 
-// sendNotice sends a text message to an inbox, at either of its addresses.
+// sendNotice sends a text message to an inbox: to its quantum-safe address,
+// or as a reply to its compact one (anything else is refused, "old-address").
 // separate sends it from the tab's second identity, connecting it first if
 // need be (its progress comes through onProgress like a connect's), rather
 // than the main one. atRandom (the "Send at a random moment" setting) waits
@@ -302,6 +305,9 @@ func sendNotice(_ js.Value, args []js.Value) any {
 		to, err := transfer.ParseInboxAddress(addr)
 		if err != nil {
 			return nil, err
+		}
+		if err := transfer.CheckSendable(to, reply); err != nil {
+			return nil, err // before connecting anything
 		}
 		var c *transfer.Client
 		if separate {
@@ -363,6 +369,9 @@ func sendFileNotice(_ js.Value, args []js.Value) any {
 		to, err := transfer.ParseInboxAddress(addr)
 		if err != nil {
 			return nil, err
+		}
+		if err := transfer.CheckSendable(to, reply); err != nil {
+			return nil, err // before connecting anything
 		}
 		// Connecting counts towards the wait: it starts from the upload.
 		until := transfer.UploadNoticeTime(since, time.Now())

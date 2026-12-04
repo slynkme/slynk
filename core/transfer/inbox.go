@@ -165,6 +165,10 @@ var (
 	ErrNoticeUnconfirmed = errors.New("the network didn't confirm delivery: it may or may not have arrived")
 	ErrNoticeFailed      = errors.New("the network didn't deliver the message: try again")
 	ErrFromName          = errors.New("the name to show is too long, or isn't text")
+	// ErrClassicalAddress means a notice that would be sealed with X25519
+	// alone: to a compact address, without reply keys. Nothing is sent that
+	// way (newNoticeJob).
+	ErrClassicalAddress = errors.New("this is an inbox's older address: nothing can be sent to it any more")
 
 	noticeKDF  = hpke.HKDFSHA256()
 	noticeAEAD = hpke.ChaCha20Poly1305()
@@ -323,9 +327,10 @@ func (a *InboxAddress) Bytes() []byte {
 // QuantumSafe reports whether this is an inbox's quantum-safe address.
 func (a *InboxAddress) QuantumSafe() bool { return a.ek != nil }
 
-// Compact is the compact address of the same inbox. Anyone holding the
-// quantum-safe address can work it out, and what's sent to it is sealed the
-// classical way.
+// Compact is the compact address of the same inbox, which anyone holding the
+// quantum-safe address can work out. It's what tells inboxes apart and where
+// replies go, sealed with reply keys as well; nothing else is sent to it
+// (ErrClassicalAddress).
 func (a *InboxAddress) Compact() *InboxAddress {
 	if a.ek == nil {
 		return a
@@ -343,9 +348,9 @@ func MaxNoticeBody(msgLen int) int {
 	return noticeStreamLen(msgLen) - hpkeOverhead - noticeHeaderLen
 }
 
-// MaxBody is the most a notice to this address can carry for messages of
-// msgLen bytes: one message's worth for a compact address, two less the
-// bigger seal for a quantum-safe one.
+// MaxBody is the most a notice to this address could carry for messages of
+// msgLen bytes: two messages' worth less the seal for a quantum-safe one, one
+// message's for a compact one (which only a reply is sent to: MaxReplyBody).
 func (a *InboxAddress) MaxBody(msgLen int) int { return modeOf(a, nil).maxBody(msgLen) }
 
 // pieces is how many cMix messages a notice to this address fills.
@@ -664,12 +669,15 @@ type opened struct {
 // openCompact opens a message as a compact notice. Most messages at an
 // inbox's mailbox belong to other people who share its short-lived network
 // label, or are half of a quantum-safe notice, so failing to open is normal.
-func openCompact(key *InboxKey, m *half) (opened, error) {
+// sealed reports whether it was sealed to this inbox's compact address at
+// all, whatever it then turned out to say: such a message is nothing else.
+func openCompact(key *InboxKey, m *half) (o opened, sealed bool, err error) {
 	pt, err := openSealedWith(key, m.stream, m.ctT)
 	if err != nil {
-		return opened{}, err
+		return opened{}, false, err
 	}
-	return readPlaintext(key, m.stream[:keyRepLen], pt, modeCompact)
+	o, err = readPlaintext(key, m.stream[:keyRepLen], pt, modeCompact)
+	return o, true, err
 }
 
 // readPlaintext reads an opened notice sealed with the encoded keys, the way
@@ -777,9 +785,9 @@ func splitStream(stream []byte, msgLen int) (fp format.Fingerprint, mac, content
 }
 
 // SendNotice seals a message to an inbox and sends it, returning once it
-// has been delivered: one cMix message for a compact address or a reply,
-// two for a quantum-safe address, in the same round or, with Apart, a few
-// seconds apart (apart.go). The sender never tracks the mailbox: that would
+// has been delivered: two cMix messages for a quantum-safe address, in the
+// same round or, with Apart, a few seconds apart (apart.go), or one for a
+// reply; anything else to a compact address is refused (ErrClassicalAddress). The sender never tracks the mailbox: that would
 // tie their IP address to the inbox. So "delivered" means the network
 // accepted it, not that anyone has read it. ErrNoticeUnconfirmed means the
 // round's outcome is unknown; sending again may deliver a second copy.
@@ -850,13 +858,18 @@ func (c *Client) SendNoticeAt(to *InboxAddress, kind byte, body []byte, from *Fr
 
 // newNoticeJob gets a notice ready to send to the inbox's mailbox: sealed as
 // to and reply say, in as many messages as that takes, and, with apart, a
-// quantum-safe notice's sent one at a time.
+// quantum-safe notice's sent one at a time. Everything that's sent comes
+// through here, and nothing goes sealed with X25519 alone: a compact address
+// takes only a reply, sealed with reply keys as well (ErrClassicalAddress).
 func newNoticeJob(to *InboxAddress, kind byte, body []byte, from *From, reply *ReplyKeys, msgLen int, apart bool) (*noticeJob, error) {
+	if err := CheckSendable(to, reply); err != nil {
+		return nil, err
+	}
+	mode := modeOf(to, reply)
 	seal, err := newNoticeSealer(to, kind, body, from, reply, msgLen)
 	if err != nil {
 		return nil, err
 	}
-	mode := modeOf(to, reply)
 	job := &noticeJob{recipient: to.mailbox, pieces: mode.pieces(), seal: seal, done: make(chan noticeResult, 1)}
 	if apart && mode == modeQS {
 		if job.apart, err = newApartSend(); err != nil {
@@ -864,6 +877,16 @@ func newNoticeJob(to *InboxAddress, kind byte, body []byte, from *From, reply *R
 		}
 	}
 	return job, nil
+}
+
+// CheckSendable is ErrClassicalAddress if a notice to the inbox, sealed with
+// reply (nil for none), would be refused for going with X25519 alone: a
+// caller can find that out before it connects or waits.
+func CheckSendable(to *InboxAddress, reply *ReplyKeys) error {
+	if !modeOf(to, reply).quantumSafe() {
+		return ErrClassicalAddress
+	}
+	return nil
 }
 
 // UploadNoticeDelay draws how long after an upload the notice announcing it
@@ -916,12 +939,15 @@ type InboxSession struct {
 	key   *InboxKey
 	found func(Notice)
 
-	mu     sync.Mutex // guards seen, others and copies
-	seen   map[[noticeIDLen]byte]bool
-	others int
-	copies int
+	mu        sync.Mutex // guards seen, others, copies and classical
+	seen      map[[noticeIDLen]byte]bool
+	others    int
+	copies    int
+	classical int
 
 	pairs pairing // messages waiting to be tried as halves of a quantum-safe notice
+
+	now func() time.Time // the device's clock, for classicalOver
 
 	deliver sync.Mutex // serialises found, and guards closed
 	closed  bool
@@ -963,7 +989,7 @@ func (c *Client) OpenInboxSkipping(key *InboxKey, since, skipFrom, skipTo time.T
 }
 
 func newInboxSession(key *InboxKey, found func(Notice)) *InboxSession {
-	return &InboxSession{key: key, found: found, seen: map[[noticeIDLen]byte]bool{}, stop: make(chan struct{})}
+	return &InboxSession{key: key, found: found, seen: map[[noticeIDLen]byte]bool{}, stop: make(chan struct{}), now: time.Now}
 }
 
 // Lookback is how far opening an inbox has got. The network files messages
@@ -1109,6 +1135,15 @@ func (s *InboxSession) Copies() int {
 	return s.copies
 }
 
+// Classical counts messages sealed to the inbox's compact address that were
+// dropped because it no longer takes them (classicalOver), copies sent again
+// included.
+func (s *InboxSession) Classical() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.classical
+}
+
 // Close stops tracking the inbox.
 func (s *InboxSession) Close() {
 	s.c.net.GetCmix().RemoveIdentity(s.key.Address.mailbox)
@@ -1123,7 +1158,8 @@ func (s *InboxSession) Close() {
 // Process satisfies message.Processor: every message at the mailbox that no
 // fingerprint or service claims comes here, from several goroutines at once,
 // one by one with no grouping by round. Each is tried as a compact notice
-// first, then as a reply sealed with reply keys; what doesn't open waits to
+// first (kept only from rounds before classicalUntil), then as a reply sealed
+// with reply keys; what doesn't open waits to
 // be tried as half of a quantum-safe one with the other messages that come
 // (pair).
 func (s *InboxSession) Process(msg format.Message, _ []string, _ []byte,
@@ -1142,7 +1178,19 @@ func (s *InboxSession) Process(msg format.Message, _ []string, _ []byte,
 	// sent is the half sealed for its own round: m, or, for a quantum-safe
 	// notice, whichever half's round started first (pair checks it).
 	sent := m
-	o, err := openCompact(s.key, m)
+	o, sealed, err := openCompact(s.key, m)
+	if sealed {
+		// Sealed to this inbox's compact address, so neither a reply nor a
+		// half to hold for pairing, whatever it says.
+		switch {
+		case classicalOver(m.at, s.now()):
+			s.count(&s.classical, 1)
+			return
+		case err != nil:
+			s.count(&s.others, 1)
+			return
+		}
+	}
 	if err != nil {
 		// A reply and the pairing tag start from the same X25519 result,
 		// worked out once (half.shared). A reply that opened but was refused
@@ -1194,6 +1242,27 @@ func (s *InboxSession) count(n *int, by int) {
 }
 
 func (s *InboxSession) String() string { return "slynk inbox" }
+
+// classicalUntil is when an inbox stops taking notices sealed to its compact
+// address, which X25519 alone protects: one in a round that ran at or after
+// it is dropped. This code sends none (newNoticeJob), but an older copy of it
+// can, and what one sent earlier waits on the network for about three weeks.
+// classicalKeep after it, none is taken whatever its round says, and
+// openCompact and what only it uses can go.
+var classicalUntil = time.Date(2027, 1, 15, 0, 0, 0, 0, time.UTC)
+
+// classicalKeep is a little longer than the network keeps a message.
+const classicalKeep = 22 * 24 * time.Hour
+
+// classicalOver reports whether a compact notice from a round that ran at at
+// is too late to take, at now by the device's clock. A round found in a
+// look-back comes from one gateway with its times unchecked, so a round with
+// no time counts as too late, and the clock bounds what a gateway that gave
+// an early time can pass off: nothing once what was sent in time has gone
+// from the network.
+func classicalOver(at, now time.Time) bool {
+	return at.IsZero() || !at.Before(classicalUntil) || !now.Before(classicalUntil.Add(classicalKeep))
+}
 
 func roundTime(r rounds.Round) time.Time {
 	if t, ok := r.Timestamps[states.QUEUED]; ok {

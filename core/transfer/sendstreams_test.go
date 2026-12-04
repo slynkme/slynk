@@ -335,10 +335,16 @@ func TestSendApart(t *testing.T) {
 	if res.status != failed || len(net.tries[1]) != 0 {
 		t.Fatalf("the second in the first's round: status %v, %d tries", res.status, len(net.tries[1]))
 	}
-	// A notice of one message is never sent apart, whatever's asked.
-	job, err := newNoticeJob(k.Address, NoticeText, []byte("one"), nil, nil, msgLen, true)
+	// A notice of one message is never sent apart, whatever's asked: a reply
+	// is the only one there is (TestNoticeJobPieces has the rest).
+	other := testKey(t, 2)
+	keys, err := k.replyKeysFor(other.Address)
+	if err != nil {
+		t.Fatal(err)
+	}
+	job, err := newNoticeJob(k.Address, NoticeText, []byte("one"), &From{Key: other}, keys, msgLen, true)
 	if err != nil || job.apart != nil {
-		t.Fatal("a compact notice would go apart")
+		t.Fatal("a reply would go apart")
 	}
 }
 

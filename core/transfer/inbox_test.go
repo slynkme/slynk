@@ -79,7 +79,8 @@ func seal(t *testing.T, to *InboxAddress, kind byte, body []byte, from *From, ro
 // openNotice opens one message's stream as a compact notice, as Process
 // does first.
 func openNotice(key *InboxKey, stream []byte) (opened, error) {
-	return openCompact(key, newHalf(stream))
+	o, _, err := openCompact(key, newHalf(stream))
+	return o, err
 }
 
 // openSealed reverses sealPlaintext.
@@ -779,8 +780,138 @@ func roundAt(rid id.Round, at time.Time) rounds.Round {
 	return rounds.Round{ID: rid, Timestamps: map[states.Round]time.Time{states.QUEUED: at}}
 }
 
+// testSession is a session whose clock stands just after the tests' rounds,
+// so they don't start failing when the real one passes classicalUntil.
 func testSession(key *InboxKey, found func(Notice)) *InboxSession {
-	return newInboxSession(key, found)
+	s := newInboxSession(key, found)
+	s.now = func() time.Time { return testSent.Add(time.Hour) }
+	return s
+}
+
+// From classicalUntil on, a notice sealed to the compact address is dropped
+// and counted, not passed on and not held as half of a quantum-safe one;
+// replies and quantum-safe notices carry on, and so does a compact notice
+// from a round before it, marked as not quantum-safe.
+func TestInboxSessionClassicalCutOff(t *testing.T) {
+	k, other := testKey(t, 1), testKey(t, 2)
+	var got []Notice
+	s := testSession(k, func(n Notice) { got = append(got, n) })
+	none := receptionID.EphemeralIdentity{}
+	before, at, after := classicalUntil.Add(-time.Second), classicalUntil, classicalUntil.Add(24*time.Hour)
+	s.now = func() time.Time { return after }
+
+	s.Process(cmixMessage(t, seal(t, k.Address, NoticeText, []byte("in time"), nil, 50)[0]), nil, nil, none, roundAt(50, before))
+	s.Process(cmixMessage(t, seal(t, k.Address, NoticeText, []byte("on the dot"), nil, 51)[0]), nil, nil, none, roundAt(51, at))
+	s.Process(cmixMessage(t, seal(t, k.Address, NoticeText, []byte("late"), nil, 52)[0]), nil, nil, none, roundAt(52, after))
+	s.Process(cmixMessage(t, seal(t, k.Address, NoticeText, []byte("late, signed"), &From{Key: other}, 53)[0]), nil, nil, none, roundAt(53, after))
+	// A round with no time at all, as one gateway's answer in a look-back
+	// could be, and one with only the earlier of the two times, late.
+	s.Process(cmixMessage(t, seal(t, k.Address, NoticeText, []byte("no time"), nil, 56)[0]), nil, nil, none, rounds.Round{ID: 56})
+	s.Process(cmixMessage(t, seal(t, k.Address, NoticeText, []byte("late, precomputing"), nil, 57)[0]), nil, nil, none,
+		rounds.Round{ID: 57, Timestamps: map[states.Round]time.Time{states.PRECOMPUTING: after}})
+	// A copy sent again in another round, late: dropped as the rest are.
+	s.Process(cmixMessage(t, seal(t, k.Address, NoticeText, []byte("a late copy"), nil, 58)[0]), nil, nil, none, roundAt(59, after))
+	// With the sender's inbox, in time: taken as before.
+	s.Process(cmixMessage(t, seal(t, k.Address, NoticeText, []byte("in time, signed"), &From{Key: other}, 60)[0]), nil, nil, none, roundAt(60, before))
+
+	keys, err := k.replyKeysFor(other.Address)
+	if err != nil {
+		t.Fatal(err)
+	}
+	replySeal, err := newNoticeSealer(k.Address, NoticeText, []byte("a reply"), &From{Key: other}, keys, msgLen)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reply, err := replySeal(54)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Process(cmixMessage(t, reply[0]), nil, nil, none, roundAt(54, after))
+	for _, half := range seal(t, k.Address4, NoticeText, []byte("quantum-safe"), nil, 55) {
+		s.Process(cmixMessage(t, half), nil, nil, none, roundAt(55, after))
+	}
+
+	var bodies []string
+	for _, n := range got {
+		bodies = append(bodies, string(n.Body))
+	}
+	if want := []string{"in time", "in time, signed", "a reply", "quantum-safe"}; !slices.Equal(bodies, want) {
+		t.Fatalf("got %q, want %q", bodies, want)
+	}
+	if got[0].QuantumSafe || got[1].QuantumSafe || got[1].From == nil || !got[2].QuantumSafe || !got[2].Reply || !got[3].QuantumSafe {
+		t.Errorf("marked wrongly: %+v", got)
+	}
+	if s.Classical() != 6 || s.Others() != 0 || s.Copies() != 0 {
+		t.Errorf("classical = %d, others = %d, copies = %d, want 6, 0 and 0", s.Classical(), s.Others(), s.Copies())
+	}
+	s.pairs.mu.Lock()
+	held := s.pairs.held
+	s.pairs.mu.Unlock()
+	if held != 0 {
+		t.Errorf("%d messages held for pairing, want none", held)
+	}
+}
+
+// Once the device's clock is classicalKeep past the cut-off, no compact notice
+// is taken, whatever time its round gives: one gateway could give an early
+// one in a look-back. And one sealed to the compact address that doesn't read
+// right is counted and dropped, never held as half of a quantum-safe notice.
+func TestInboxSessionClassicalEnd(t *testing.T) {
+	k := testKey(t, 1)
+	var got []Notice
+	s := testSession(k, func(n Notice) { got = append(got, n) })
+	none := receptionID.EphemeralIdentity{}
+	before := classicalUntil.Add(-time.Hour)
+
+	pt := make([]byte, streamLen-hpkeOverhead) // version 0: sealed to this inbox, but no notice
+	bad, err := sealPlaintext(k.Address, pt, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.now = func() time.Time { return classicalUntil.Add(classicalKeep - time.Second) }
+	s.Process(cmixMessage(t, bad), nil, nil, none, roundAt(70, before))
+	s.Process(cmixMessage(t, seal(t, k.Address, NoticeText, []byte("still kept"), nil, 71)[0]), nil, nil, none, roundAt(71, before))
+	s.now = func() time.Time { return classicalUntil.Add(classicalKeep) }
+	s.Process(cmixMessage(t, seal(t, k.Address, NoticeText, []byte("backdated"), nil, 72)[0]), nil, nil, none, roundAt(72, before))
+	s.Process(cmixMessage(t, bad), nil, nil, none, roundAt(73, before))
+
+	if len(got) != 1 || string(got[0].Body) != "still kept" {
+		t.Fatalf("got %+v, want only the one still kept", got)
+	}
+	if s.Classical() != 2 || s.Others() != 1 {
+		t.Errorf("classical = %d, others = %d, want 2 and 1", s.Classical(), s.Others())
+	}
+	s.pairs.mu.Lock()
+	held := s.pairs.held
+	s.pairs.mu.Unlock()
+	if held != 0 {
+		t.Errorf("%d messages held for pairing, want none", held)
+	}
+}
+
+// The cut-off, pinned: changing it is a decision, made with the release.
+func TestClassicalUntil(t *testing.T) {
+	if want := time.Date(2027, 1, 15, 0, 0, 0, 0, time.UTC); !classicalUntil.Equal(want) || classicalUntil.Location() != time.UTC {
+		t.Errorf("classicalUntil is %v, want %v", classicalUntil, want)
+	}
+	if classicalKeep < 500*time.Hour {
+		t.Errorf("classicalKeep is %v, shorter than the network keeps a message", classicalKeep)
+	}
+	for _, c := range []struct {
+		name    string
+		at, now time.Time
+		over    bool
+	}{
+		{"in time", classicalUntil.Add(-time.Nanosecond), classicalUntil, false},
+		{"on the dot", classicalUntil, classicalUntil, true},
+		{"no round time", time.Time{}, classicalUntil.Add(-time.Hour), true},
+		{"in time, the clock not yet past keeping", classicalUntil.Add(-time.Hour), classicalUntil.Add(classicalKeep - time.Nanosecond), false},
+		{"in time by its round, the clock past keeping", classicalUntil.Add(-time.Hour), classicalUntil.Add(classicalKeep), true},
+	} {
+		if got := classicalOver(c.at, c.now); got != c.over {
+			t.Errorf("%s: over = %v, want %v", c.name, got, c.over)
+		}
+	}
 }
 
 // The inbox session passes each notice on once, with its round's time, drops
