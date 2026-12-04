@@ -18,6 +18,9 @@
 	}
 	# Certificates from Let's Encrypt only, with no email address.
 	cert_issuer acme
+	# Their keys on the P-384 curve, not Caddy's usual P-256: each certificate
+	# gets a new key of this kind when it's next renewed.
+	key_type p384
 	# The redirects to https:// are the site's own (below), so they carry the
 	# same headers. Certificate checks over http still work.
 	auto_https disable_redirects

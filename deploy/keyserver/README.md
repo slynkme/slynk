@@ -108,7 +108,7 @@ control panel). As root, in the provider's web console or with the password it g
    writes an empty shutdown file (so the first start isn't taken for a crash), and starts
    it. With no certificate yet, it answers only certbot's challenges on port 80.
 4. **The certificate:** `apt install certbot`, then
-   `certbot certonly --webroot -w /var/lib/keyserver/acme -d k.example.org --register-unsafely-without-email --deploy-hook /etc/letsencrypt/renewal-hooks/deploy/keyserver`
+   `certbot certonly --webroot -w /var/lib/keyserver/acme -d k.example.org --key-type ecdsa --elliptic-curve secp384r1 --register-unsafely-without-email --deploy-hook /etc/letsencrypt/renewal-hooks/deploy/keyserver`
    (it asks you to accept Let's Encrypt's terms; the name goes into public Certificate
    Transparency logs). The hook installs the certificate and reloads the key server
    without restarting it, now and at every renewal. Check renewal works with

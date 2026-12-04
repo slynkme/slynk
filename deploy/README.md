@@ -54,7 +54,8 @@ Setting one up from scratch, as slynk.me's is: `deploy/keyserver/README.md`.
   key server's port 80 (`--webroot`). certbot's timer renews it; `deploy/keyserver/certbot-deploy-hook`
   installs each new one and reloads the program, without restarting it. The first one is
   asked for once, by hand, with `certbot certonly --webroot -w /var/lib/keyserver/acme -d k.slynk.me
-  --register-unsafely-without-email` (no email address goes to Let's Encrypt). That means
+  --key-type ecdsa --elliptic-curve secp384r1 --register-unsafely-without-email` (a key on
+  the P-384 curve, which every renewal keeps) (no email address goes to Let's Encrypt). That means
   accepting Let's Encrypt's terms, which is the operator's call. The certificate, and so the
   name `k.slynk.me`, is published in public Certificate Transparency logs. Add
   `--deploy-hook /etc/letsencrypt/renewal-hooks/deploy/keyserver` to that first command:
