@@ -1268,7 +1268,7 @@ export function setupOwner(deps: OwnerDeps) {
     const warn = careful(r.kind === 'thread' ? r.latest : undefined) ? copy.ROW_CAREFUL : r.kind === 'thread' && r.failed ? copy.ROW_FAILED : ''
     flag.hidden = !warn
     flag.textContent = warn
-    // How it came or went, if the older way (an open padlock); a conversation as their latest message came.
+    // How it came or went: an atom for quantum-safe, an open padlock for the older way; a conversation as their latest message came.
     // The welcome came no way at all.
     if (welcome) part(li, 'mark').replaceChildren()
     else setMarker(part(li, 'mark'), r.kind === 'thread' ? r.qs : !!r.item.qs, 'inbox')

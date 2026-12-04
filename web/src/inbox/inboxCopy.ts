@@ -211,9 +211,12 @@ export const QS_SHORT = [
   'Sending can take a little longer when you write to them for the first time, or anonymously: that adds a little more privacy.',
 ]
 /**
- * The one marker left: on a message that came to an inbox's older address, or that the owner sent
- * to one. Its name (for screen readers, and on hover), and what it means, shown when it's tapped.
+ * A marker's name (for screen readers, and on hover), and what it means, shown when it's tapped:
+ * an atom on a quantum-safe message, as every message to an inbox now is, and an open padlock on
+ * one that came to an inbox's older address, or that the owner sent to one.
  */
+export const MARK_QS = 'Quantum-safe'
+export const MARK_QS_NOTE = 'Quantum-safe: encrypted in a way built to hold even against a future quantum computer.'
 export const MARK_OLD = 'Sent the older way'
 export const MARK_OLD_NOTE = 'Sent the older way, to an inbox’s shorter address: not quantum-safe. That address is no longer used.'
 /** New message: the box holds an inbox's older address. */

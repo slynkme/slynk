@@ -74,19 +74,19 @@ describe('where the markers are', () => {
 })
 
 describe('the markers themselves', () => {
-  test('one marker, an open padlock, drawn as an SVG with no styles in it (the page’s rules forbid inline styles)', () => {
+  test('an atom and an open padlock, drawn as SVGs with no styles in them (the page’s rules forbid inline styles)', () => {
     assert.match(marker, /export const OLD_SVG =\n {2}'<svg viewBox="0 0 24 24"[^']*<rect [^']*<path [^']*<\/svg>'/)
-    for (const gone of ['LOCK_SVG', 'ATOM_SVG', 'markIcon', 'setIcon']) assert.ok(!marker.includes(gone), gone)
+    assert.match(marker, /export const ATOM_SVG =\n {2}'<svg viewBox="0 0 24 24"[^']*(<ellipse [^']*){3}<circle [^']*<\/svg>'/)
+    for (const gone of ['LOCK_SVG', 'markIcon', 'setIcon']) assert.ok(!marker.includes(gone), gone)
     assert.ok(!/style=|setAttribute\('style'/.test(marker), 'no style attributes')
     assert.ok(!/style=/.test(html), 'none in the page either')
-    // A quantum-safe message, as every one now is, carries nothing.
-    assert.match(marker, /if \(qs\) \{\n {4}wrap\.hidden = true\n {4}return wrap\n {2}\}/)
-    assert.match(marker, /button\.innerHTML = OLD_SVG \/\/ fixed markup/)
+    // Which one, by the flag only.
+    assert.match(marker, /button\.innerHTML = qs \? ATOM_SVG : OLD_SVG \/\/ fixed markup/)
   })
 
   test('tapped, it says what it means in one line, with a link to the explainer; its name for screen readers', () => {
-    assert.match(marker, /button\.setAttribute\('aria-label', copy\.MARK_OLD\)/)
-    assert.match(marker, /textContent: copy\.MARK_OLD_NOTE/)
+    assert.match(marker, /button\.setAttribute\('aria-label', qs \? copy\.MARK_QS : copy\.MARK_OLD\)/)
+    assert.match(marker, /textContent: qs \? copy\.MARK_QS_NOTE : copy\.MARK_OLD_NOTE/)
     assert.match(marker, /textContent: copy\.QS_WHAT/)
     assert.match(marker, /button\.setAttribute\('aria-expanded', 'true'\)/)
     // Closed by a tap elsewhere, Escape, or another marker.
@@ -112,11 +112,13 @@ describe('the markers themselves', () => {
     assert.equal(copy.MARK_OLD, 'Sent the older way')
     assert.equal(copy.MARK_OLD_NOTE, 'Sent the older way, to an inbox’s shorter address: not quantum-safe. That address is no longer used.')
     assert.ok(copy.MARK_OLD_NOTE.length <= 100)
-    for (const t of [copy.MARK_OLD, copy.MARK_OLD_NOTE, copy.OLD_NEW, copy.OLD_CHAT, copy.OLD_DROPPED(1), copy.OLD_DROPPED(3), copy.OLD_ADDRESS_TITLE, copy.OLD_ADDRESS, copy.OLD_ADDRESS_INCLUDE]) {
+    assert.equal(copy.MARK_QS, 'Quantum-safe')
+    assert.equal(copy.MARK_QS_NOTE, 'Quantum-safe: encrypted in a way built to hold even against a future quantum computer.')
+    for (const t of [copy.MARK_QS, copy.MARK_QS_NOTE, copy.MARK_OLD, copy.MARK_OLD_NOTE, copy.OLD_NEW, copy.OLD_CHAT, copy.OLD_DROPPED(1), copy.OLD_DROPPED(3), copy.OLD_ADDRESS_TITLE, copy.OLD_ADDRESS, copy.OLD_ADDRESS_INCLUDE]) {
       assert.ok(!/\b(we|us|our)\b/i.test(t), t)
       assert.ok(!/quantum-proof|unbreakable|guarantee/i.test(t), t)
     }
-    for (const gone of ['MARK_SECURE', 'MARK_QS', 'MARK_SECURE_NOTE', 'MARK_QS_NOTE']) assert.equal((copy as Record<string, unknown>)[gone], undefined, gone)
+    for (const gone of ['MARK_SECURE', 'MARK_SECURE_NOTE']) assert.equal((copy as Record<string, unknown>)[gone], undefined, gone)
   })
 
   test('the explainer is words alone: no markers to learn', () => {
@@ -125,8 +127,9 @@ describe('the markers themselves', () => {
     assert.ok(!/padlock|an atom/.test([...copy.QS_WHY, ...copy.QS_SHORT].join(' ')))
   })
 
-  test('styled: quiet, the note above what follows', () => {
-    assert.ok(!/data-qs='true'|\.mark-icon/.test(css))
+  test('styled: the atom in the accent colour, the note above what follows', () => {
+    assert.match(css, /\.mark\[data-qs='true'\] \.mark-btn \{\n {2}color: var\(--accent\);/)
+    assert.ok(!/\.mark-icon/.test(css))
     assert.match(css, /\.mark-note \{\n {2}position: absolute;[\s\S]*?z-index: 25;/)
     assert.match(css, /\.card\.note-open \{\n {2}z-index: 10;/)
     // A target a finger can hit, larger than the icon.

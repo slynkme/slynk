@@ -6188,9 +6188,9 @@ html:has(#photo-view[open]) body {
   width: 100%;
 }
 
-/* --- The marker: an open padlock on what was sent the older way ------------------
-   On a message or conversation that came to the inbox's older address. Tapped, it says
-   what it means in a note under it (marker.ts). */
+/* --- The markers: an atom (quantum-safe) or an open padlock (sent the older way) ---
+   On every row, message and conversation. Tapped, one says what it means in a note
+   under it (marker.ts). */
 .mark {
   position: relative;
   display: inline-flex;
@@ -6231,6 +6231,11 @@ html:has(#photo-view[open]) body {
 .mark-btn svg {
   width: 14px;
   height: 14px;
+}
+
+/* The atom in the accent colour; the open padlock stays quiet. */
+.mark[data-qs='true'] .mark-btn {
+  color: var(--accent);
 }
 
 .mark-note {

@@ -1,10 +1,14 @@
-// The one marker: a message that came to an inbox's older, shorter address
-// (its compact one), or that the owner sent to one, carries an open padlock.
-// Everything else is quantum-safe, as every message now is, and carries
-// nothing. Tapped, the marker says what it means in one line, with a link to
-// the explainer (qsWhy.ts).
+// The markers: an atom on every quantum-safe message, as every message to an
+// inbox now is, and an open padlock on one that came to an inbox's older,
+// shorter address (its compact one), or that the owner sent to one. Tapped,
+// a marker says what it means in one line, with a link to the explainer
+// (qsWhy.ts).
 // Styles only through classes (the page's rules forbid inline styles).
 import * as copy from './inboxCopy'
+
+/** Quantum-safe: an atom. */
+export const ATOM_SVG =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><ellipse cx="12" cy="12" rx="10" ry="3.9" /><ellipse cx="12" cy="12" rx="10" ry="3.9" transform="rotate(60 12 12)" /><ellipse cx="12" cy="12" rx="10" ry="3.9" transform="rotate(120 12 12)" /><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none" /></svg>'
 
 /** Sent the older way: a padlock left open. */
 export const OLD_SVG =
@@ -44,24 +48,20 @@ document.addEventListener('keydown', (e) => {
 })
 
 /**
- * The marker for how a message came or went: nothing for a quantum-safe one
- * (qs), and for one sent the older way an open padlock that says what it
- * means when tapped. from: whose explainer its note links to.
+ * The marker for how a message came or went: an atom for a quantum-safe one
+ * (qs), an open padlock for one sent the older way. Tapped, it says what it
+ * means. from: whose explainer its note links to.
  */
 export function marker(qs: boolean, from: MarkFrom): HTMLElement {
   const wrap = document.createElement('span')
   wrap.className = 'mark'
   wrap.dataset.qs = String(qs)
-  if (qs) {
-    wrap.hidden = true
-    return wrap
-  }
   const button = document.createElement('button')
   button.type = 'button'
   button.className = 'mark-btn'
-  button.innerHTML = OLD_SVG // fixed markup
-  button.setAttribute('aria-label', copy.MARK_OLD)
-  button.title = copy.MARK_OLD
+  button.innerHTML = qs ? ATOM_SVG : OLD_SVG // fixed markup
+  button.setAttribute('aria-label', qs ? copy.MARK_QS : copy.MARK_OLD)
+  button.title = qs ? copy.MARK_QS : copy.MARK_OLD
   button.setAttribute('aria-expanded', 'false')
   const note = document.createElement('span')
   note.className = 'mark-note'
@@ -73,7 +73,7 @@ export function marker(qs: boolean, from: MarkFrom): HTMLElement {
   more.dataset.qsWhy = from
   more.setAttribute('aria-haspopup', 'dialog')
   more.addEventListener('click', () => close(false))
-  note.append(Object.assign(document.createElement('span'), { textContent: copy.MARK_OLD_NOTE }), ' ', more)
+  note.append(Object.assign(document.createElement('span'), { textContent: qs ? copy.MARK_QS_NOTE : copy.MARK_OLD_NOTE }), ' ', more)
   button.addEventListener('click', () => {
     if (shown?.button === button) return close(true)
     close(false)
