@@ -1,6 +1,6 @@
 # The privacy choices behind Slynk, and why
 
-*Slynk, 2026-10-31. All times UTC.*
+*Slynk, 2026-10-31; updated 2026-12-04 (one inbox address). All times UTC.*
 
 Slynk is a private, link-based file and message drop on the xx network's cMix mixnet. A
 Go core compiled to WebAssembly joins the mixnet from the visitor's browser, sends
@@ -15,7 +15,7 @@ write-ups are linked.
 - One-time links keep half their key on a memory-only key server whose answers all look
   alike, among cover requests.
 - The browser keeps nothing unless asked, and every visit is a new network identity.
-- Inbox messages are fixed-size HPKE seals, with an optional quantum-safe address.
+- Inbox messages are fixed-size HPKE seals, every one quantum-safe.
 - Files are cleaned, shrunk and checked in the browser, and the live site can be checked
   against the published code.
 
@@ -284,18 +284,52 @@ pass for new.
 
 **Cost:** 12 bytes of room (the round and the ID), and a fresh seal for every try.
 
-### An optional quantum-safe address
+### One inbox address, the quantum-safe one
 
-An inbox's usual address is its Ed25519 key, whose scalar is also its X25519 key, so a
+An inbox's first address was its Ed25519 key, whose scalar is also its X25519 key, so a
 message to it could be recorded now and opened by a large quantum computer later. So every
-inbox also has a quantum-safe address from the same 12 words, sealed with HPKE's hybrid of
+inbox has a quantum-safe address from the same 12 words, sealed with HPKE's hybrid of
 ML-KEM-768 and X25519 (X-Wing), private while either holds
 ([core/transfer/inbox4.go](../../core/transfer/inbox4.go)). The inbox signs its ML-KEM key,
 so nobody can pass their own off as its; the second piece starts with an 8-byte tag from
 the X25519 shared secret, so the owner looks pairs up rather than trying every pair.
 
-**Why optional:** a longer address, a denser QR code, and on today's quiet network a
-two-piece sender is easier to pick out: [quantum safety](quantum-safety.md).
+Until December 2026 the quantum-safe address was optional, beside the shorter one. Since
+then it's the only one ([quantum safety](quantum-safety.md), section 3). What we chose:
+
+- **The shorter address is removed, not kept as a choice.** The page gives one link and
+  one QR code, refuses to write to a shorter one before it connects to anything, and the
+  core refuses to seal anything with X25519 alone.
+- **Nothing in flight is lost.** An inbox opens messages sent the older way until four
+  weeks after the release, marked with an open padlock, and none after that.
+- **The owner is told what was dropped:** a count of later messages to the shorter
+  address, since a link printed on a poster may still be in use.
+- **Older conversations can be read, not answered,** where the other side never wrote
+  quantum-safe: there's no safe way back to them until they write to the inbox's link.
+- **The atom stays** on every message, conversation and inbox written to, to say so each
+  time, though there's no longer a second kind to tell it from.
+- **No switch for other sites.** A site built from this code can change many of
+  slynk.me's rules; not this one. The code for the weaker way is taken out.
+- **A new desktop release,** since copies of the earlier one can still write to shorter
+  addresses.
+
+**Why:** an inbox is for messages that may matter for years, and its mailbox is public,
+so anyone can keep copies of what arrives. While both addresses worked, the weaker one
+was a choice every sender could make for the owner, and the advice from security agencies
+and from the large firms that run most of the internet's encryption is now to move to
+quantum-safe key exchange without waiting. It also leaves one thing to explain instead
+of two.
+
+**Cost:** every inbox link is long (1,726 characters on slynk.me) and its QR code dense;
+a first or anonymous message is two pieces, a few seconds apart, and on today's quiet
+network a two-piece sender is easier to pick out; a short link already shared stops
+working; and someone on an old copy of the page is told "Delivered" for a message the
+inbox will drop.
+
+**Not solved by this:** the address's signature and the proof of who sent a message are
+Ed25519, which a large quantum computer could forge (it could pretend, not read); cMix's
+own mixing is classical; and ML-KEM is a young standard, which is why the seal is a hybrid
+that holds while either part does.
 
 ### No files to inboxes on slynk.me
 

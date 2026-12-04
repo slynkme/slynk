@@ -32,7 +32,7 @@ tagged version. If you find something wrong, please say so.
 - [Slynk's anonymous inbox](inbox.md): a mailbox made of the xx network, opened with
   12 words.
 - [Quantum safety in Slynk](quantum-safety.md): what's protected against a future quantum
-  computer, and the quantum-safe inbox address.
+  computer, the quantum-safe inbox address, and why it's now the only one.
 - [Removing hidden details from files](hidden-data-cleaning.md): what's removed from each
   kind of file before it leaves the browser, and what can't be.
 - [Stopping an upload part-way](cancel-upload.md): what stopping can and can't take back.

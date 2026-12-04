@@ -1,6 +1,6 @@
 # Slynk's anonymous inbox: a mailbox made of the xx network
 
-*Slynk, 2026-10-31. All times UTC.*
+*Slynk, 2026-10-31; updated 2026-12-04. All times UTC.*
 
 Slynk is a private, link-based file and message drop built on the xx network's cMix
 mixnet. Everything happens in the visitor's browser: it joins the mixnet as a new,
@@ -11,8 +11,11 @@ anyone can write to without an account, and that only the holder of 12 words can
 This note explains how an inbox works underneath: where its messages wait, what the 12
 words make, how a message is sealed so it looks like random bytes, how the owner finds
 their messages, and what the design can't hide. It's written for xx network developers
-and anyone who wants to check the reasoning. The quantum-safe address every inbox also
-has is in its own note, [quantum-safety.md](quantum-safety.md).
+and anyone who wants to check the reasoning. It describes the compact address and the
+one-piece notice everything else is built on. Since December 2026 the address an inbox
+shares, and every first message to it, is the quantum-safe one in its own note,
+[quantum-safety.md](quantum-safety.md): the compact address is no longer written to,
+except by replies sealed with reply keys.
 
 ## In short
 
@@ -260,7 +263,8 @@ files are never kept on the device.
   ([gateway-metadata.md](gateway-metadata.md)). The owner's gateways see the owner's
   internet address beside the mailbox. A VPN hides either.
 - **Classical encryption:** a compact address is an X25519 key, which a future quantum
-  computer could break ([quantum-safety.md](quantum-safety.md)).
+  computer could break. That's why nothing is sealed to one alone any more
+  ([quantum-safety.md](quantum-safety.md)).
 - **No outside audit** of this code has been done.
 
 ## 11. A crash in xx's crypto library

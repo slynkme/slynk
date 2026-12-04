@@ -1,6 +1,7 @@
 # Quantum safety in Slynk: what's protected, and the quantum-safe inbox
 
-*Slynk, 2026-10-31. All times UTC.*
+*Slynk, 2026-10-31; updated 2026-12-04, when the compact address stopped being written
+to (section 3). All times UTC.*
 
 Slynk is a private, link-based file and message drop built on the xx network's cMix
 mixnet. Everything happens in the visitor's browser: it joins the mixnet as a new,
@@ -19,13 +20,15 @@ xx network or post-quantum cryptography better than we do.
 - **Links are quantum-resistant by design.** What a link opens is encrypted with a
   256-bit symmetric key that travels only inside the link, never across the network. A
   quantum computer doesn't help against a key it never sees.
-- **An inbox's secure (compact) address is not.** It's an X25519 key, the kind most
-  messengers relied on until recently. A message sealed to it could be recorded today and
-  opened by a large quantum computer later.
-- **So every inbox also has a quantum-safe address,** made from the same 12 words.
-  Messages to it are sealed with X-Wing, a hybrid of ML-KEM-768 (the NIST standard) and
-  X25519, and stay private as long as either holds. Replies stay quantum-safe too.
-- **The costs:** a first or anonymous message to it takes two cMix pieces instead of one,
+- **An X25519 key alone is not.** That's what most messengers relied on until recently,
+  and what an inbox's first, compact address was. A message sealed to it could be
+  recorded today and opened by a large quantum computer later.
+- **So an inbox's address is quantum-safe,** made from the same 12 words. Messages to it
+  are sealed with X-Wing, a hybrid of ML-KEM-768 (the NIST standard) and X25519, and stay
+  private as long as either holds. Replies stay quantum-safe too. Until December 2026 an
+  inbox offered both addresses; since then nothing is sent sealed with X25519 alone, and
+  nothing sent that way more than four weeks later is opened.
+- **The costs:** a first or anonymous message takes two cMix pieces instead of one,
   sent a few seconds apart; the address is longer (so is its QR code); and on today's
   quiet network such a sender is easier to pick out (a VPN helps).
 - **What no seal can fix:** who talks to whom. cMix's own protection of that is
@@ -144,8 +147,8 @@ schedule, [xwing.go](../../core/transfer/xwing.go),
 which two messages pair; what they say stays behind ML-KEM.
 
 **The same 12 words, and a signed address.** The ML-KEM key is derived from the words,
-beside the keys the compact address uses, so every inbox has both addresses, existing
-ones included, with the same mailbox. The quantum-safe address is version 4, the
+beside the keys the compact address uses, so every inbox, existing ones included, has
+the quantum-safe address with the same mailbox. The quantum-safe address is version 4, the
 ed25519 key, the ML-KEM-768 key and the inbox's Ed25519 signature on that key: 1,281
 bytes. Without the signature, anyone could put their own ML-KEM key beside a real
 inbox's key and pass the result off as that inbox; this was found and fixed before
@@ -156,11 +159,34 @@ XEdDSA does; that's been studied and found sound (Thormarker, IACR ePrint 2021/5
 and here it can't be otherwise, since the signature must check against the key the
 compact address already has.
 
-**On screen.** An inbox is one list; every message, conversation and inbox being written
-to carries a marker — a padlock (secure) or an atom (quantum-safe)
-([marker.ts](../../web/src/inbox/marker.ts)). The two addresses appear as tabs only where
-the owner chooses what to share (creating an inbox, and Share), with a small (i) that
-explains what each costs.
+**On screen.** An inbox is one list, and it has one address to share: the quantum-safe
+one. Every message, conversation and inbox being written to carries an atom
+([marker.ts](../../web/src/inbox/marker.ts)); a message that came the older way, to a
+compact address, carries an open padlock instead.
+
+**One address since December 2026.** At first an inbox offered both addresses, as tabs
+where the owner chose what to share, and anyone could write to either. That left the
+weaker way open to every sender: the compact address can be worked out from the
+quantum-safe one, and an owner who shared the shorter link had every message to it
+sealed with X25519 alone, the very thing recorded traffic is kept for. So the compact
+address is no longer written to:
+
+- The core refuses to seal anything with X25519 alone (`CheckSendable`,
+  [inbox.go](../../core/transfer/inbox.go)), and the page says so before it connects to
+  anything. A reply sealed with reply keys still goes to a compact address: it needs the
+  reply key as well as X25519 to open.
+- An inbox still opens compact messages from rounds before a fixed date, four weeks after
+  the release, so nothing already on its way is lost (`classicalUntil`). It drops later
+  ones, counts them, and the page tells the owner, who may have a short link still in
+  use somewhere. Three weeks after that date, when the network has let go of them all,
+  it opens none.
+- A conversation with someone who only wrote to the compact address can be read but not
+  answered: there's no quantum-safe way back to them until they write again.
+- There's no switch for sites built from this code: the weaker way is removed, not
+  hidden.
+
+The compact key itself stays underneath. It's the inbox's identity and mailbox, it signs
+the quantum-safe address, and replies are sealed to it with the reply key.
 
 **Sealed to its round.** Every inbox message seals the number of the round it goes in —
 each half of a quantum-safe message its own — and the owner drops one that arrives in any
@@ -192,8 +218,7 @@ were tried as compact only), and a round with 32 junk messages and a notice 38 m
 `INBOX_FILES` on ([site.ts](../../web/src/site.ts)), anything that won't fit a notice
 goes as an ordinary upload and the inbox gets a message carrying its 148-byte link
 ([inbox.md](inbox.md), section 9). The upload is protected by keys inside that link, so
-files announced to a quantum-safe address are quantum-safe too; announced to a compact
-one, they are only as safe as the message that carried the link.
+files announced to an inbox are as quantum-safe as the message that carries the link.
 
 ## 4. The trade-offs
 
@@ -210,9 +235,14 @@ one, they are only as safe as the message that carried the link.
   and most chat apps, but can't be typed, and its QR code needs printing larger and
   scanning from closer; Slynk's own scanner reads a high-resolution camera picture
   ([scan.ts](../../web/src/inbox/scan.ts)).
-- **The compact address can be worked out from the quantum-safe one,** so a sender could
-  still write the classical way; an organisation that wants every message quantum-safe
-  should publish only the quantum-safe address.
+- **The address's signature is classical.** The check that an address hasn't been
+  altered, and the proof of which inbox a message came from, rest on Ed25519. A large
+  quantum computer could forge them, which would let someone pass a key of theirs off as
+  an inbox's from then on; it wouldn't open messages already sent. A larger ML-KEM
+  parameter and a quantum-safe signature for the address are the next piece of work.
+- **Older copies of the page.** A tab left open, or the desktop app before version 1.1.0,
+  can still seal to a compact address and will say "Delivered"; after the date above the
+  inbox drops the message. The owner sees the count, the sender doesn't.
 - **Messages already sent stay as they were sealed.**
 
 ## 5. How xx's own apps compare

@@ -22,8 +22,8 @@ Slynk is free and non-commercial, a gift to the xx community.
   opens it, with a "Cancel this link" button. A password can be added too. One-time
   links are slynk.me's own rule (`web/src/site.ts`); see the About page for why.
 - An **anonymous inbox**: anyone can write to it without an account, and its owner
-  opens it with 12 words. Replies between inboxes, a quantum-safe address and keeping
-  the inbox on your device are all there if you want them.
+  opens it with 12 words. Every message to it is quantum-safe; replies between inboxes
+  and keeping the inbox on your device are there if you want them.
 - The recipient sees previews of photos, videos, audio and documents, and a plain
   warning on files that could run as programs. Nothing in a file runs on the page.
 - A QR code for a link or an inbox, shown only when you ask for it.
