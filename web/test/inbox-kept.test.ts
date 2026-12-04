@@ -17,7 +17,7 @@ const GOLDEN_STORE = '7af7023f3f5dbdd2e40bcee35cc27b771415503ab036c54f5af2ec4f36
 const secret = (hex = GOLDEN_STORE) => new Uint8Array(Buffer.from(hex, 'hex'))
 
 const id = (n: number) => n.toString(16).padStart(32, '0')
-let clock = Date.UTC(2026, 9, 16, 12)
+let clock = Date.now() - 6 * 3600_000 // recent: a removal is remembered only about three weeks
 function text(n: number, words: string, at = (clock += 60_000)) {
   return { id: id(n), kind: NOTICE_TEXT, body: new TextEncoder().encode(words), sent: at, at: at + 20_000, quantumSafe: false }
 }
