@@ -137,13 +137,13 @@ export interface Release {
  * that doesn't exist.
  */
 export const RELEASE: Release | undefined = {
-  tag: 'v1.0.0',
-  date: '2026-11-02',
+  tag: 'v1.1.0',
+  date: '2026-12-04',
   files: [
-    { system: 'windows', name: 'slynk.exe', bytes: 20973568, sha256: '6c5ec288c7b74ecb2696cc4231f112f13785ac5836b61c00cbf7fbb17b4867aa' },
-    { system: 'mac-arm', name: 'slynk-mac-apple-silicon.zip', bytes: 14086849, sha256: '010aa2b48560c0bb4f0939bdff996f1e82786b9c7a69af31000c3b5a7ab16757' },
-    { system: 'mac-intel', name: 'slynk-mac-intel.zip', bytes: 14372341, sha256: '5b2d22f9a0ee8967e2c2be0619949c6161a94bfc2c51a82d0d28214ba0e53c76' },
-    { system: 'linux', name: 'slynk-linux-x64.zip', bytes: 14030482, sha256: '166e766c092a263e35def129b0ebc1fe47a8966b72f504ef52fe35fc39fd3dd5' },
+    { system: 'windows', name: 'slynk.exe', bytes: 20987904, sha256: '527acccd2850b999d94af24ecfa8fc17a213ab9a58868f5d53ce7a748f829aa7' },
+    { system: 'mac-arm', name: 'slynk-mac-apple-silicon.zip', bytes: 14099761, sha256: 'fbe54d5377f3f030904df13d1212ba36684956f4ae6856205b205f905d85e2d7' },
+    { system: 'mac-intel', name: 'slynk-mac-intel.zip', bytes: 14384352, sha256: 'd774bb8133ba22a6b825f3c8ef8ec7a8eb5a93352fd693fc0b6321082af4f004' },
+    { system: 'linux', name: 'slynk-linux-x64.zip', bytes: 14042615, sha256: '41e1cbe095f1586a87493bcddc36bb94dedc3f3ba4e03345ec1db45c5e473814' },
   ],
 }
 
