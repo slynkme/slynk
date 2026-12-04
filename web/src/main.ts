@@ -8,6 +8,7 @@ import { fill, fits, pack } from './inbox/pack'
 import { setupCreate } from './inbox/create'
 import { DROP_LIMIT, fileNoticeBody, needsUpload } from './inbox/drop'
 import { fillCopy, fillParts, isolate, part } from './inbox/dom'
+import { setMarker } from './inbox/marker'
 import { wireQsWhy } from './inbox/qsWhy'
 import { openCheck } from './inbox/check'
 import { openScanFor } from './inbox/scan'
@@ -2077,9 +2078,12 @@ const noticeRoom = () => (addressed ? textRoom(addressed.address, including() ? 
 /**
  * The room and how it travels, for the message as it would go now: two pieces a few seconds
  * apart, so it takes a bit longer, or one for a reply sealed with the keys that inbox gave.
+ * Beside "To an anonymous inbox", the atom every message to an inbox carries: either way it
+ * goes quantum-safe.
  */
 function renderSize() {
   if (!addressed) return
+  setMarker($('to-mark'), true, 'sender')
   const two = !replyWithKeys()
   $('to-size').textContent = inboxCopy.TO_SIZE(INBOX_FILES, two)
   $('to-honest-qs').hidden = !two

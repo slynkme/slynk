@@ -45,10 +45,10 @@ describe('where the markers are', () => {
     assert.ok(!html.includes('ib-r-mark'))
   })
 
-  test('the composer says nothing of kinds: an (i) explains on the sender’s card, and New message speaks only of an older address', () => {
-    // The sender's card: after "To an anonymous inbox", an (i) that opens the short explainer. No marker: every message goes quantum-safe.
-    assert.match(html, /<span class="to-kind"><span class="opts-label" id="to-label" data-copy="TO_LABEL"><\/span><button class="to-what" id="to-qs" type="button" data-qs-why="sender" data-copy-label="QS_WHAT"><svg [^>]*><circle cx="12" cy="12" r="9" \/>/)
-    assert.ok(!html.includes('to-mark') && !main.includes('to-mark'))
+  test('the sender’s card carries the atom, with an (i) that explains; New message speaks only of an older address', () => {
+    // The sender's card: after "To an anonymous inbox", the atom (every message goes quantum-safe) and an (i) that opens the short explainer.
+    assert.match(html, /<span class="to-kind"><span class="opts-label" id="to-label" data-copy="TO_LABEL"><\/span><span class="to-mark" id="to-mark"><\/span><button class="to-what" id="to-qs" type="button" data-qs-why="sender" data-copy-label="QS_WHAT"><svg [^>]*><circle cx="12" cy="12" r="9" \/>/)
+    assert.match(main, /setMarker\(\$\('to-mark'\), true, 'sender'\)/)
     assert.ok(!/<button class="link-btn" id="to-qs"/.test(html), 'the text link is gone')
     // New message: once the box holds an inbox's older address (or the name of one in the book),
     // with no reply keys from that inbox, a line says it can't be written to.

@@ -6454,6 +6454,13 @@ html:has(#photo-view[open]) body {
   font-size: 0.78rem; /* the label's, so its lines keep their spacing */
 }
 
+/* The atom after "To an anonymous inbox", in the line's flow, so it follows a label that wraps. */
+.to-mark {
+  display: inline-flex;
+  margin: -4px 0 -4px 6px;
+  vertical-align: middle;
+}
+
 /* New message: the box holds an inbox's older address, which can't be written to. */
 .new-kind {
   margin: 8px 0 0;
