@@ -1254,7 +1254,7 @@ func (s *InboxSession) String() string { return "slynk inbox" }
 // can, and what one sent earlier waits on the network for about three weeks.
 // classicalKeep after it, none is taken whatever its round says, and
 // openCompact and what only it uses can go.
-var classicalUntil = time.Date(2027, 1, 15, 0, 0, 0, 0, time.UTC)
+var classicalUntil = time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC)
 
 // classicalKeep is a little longer than the network keeps a message.
 const classicalKeep = 22 * 24 * time.Hour

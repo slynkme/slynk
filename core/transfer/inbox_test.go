@@ -891,7 +891,7 @@ func TestInboxSessionClassicalEnd(t *testing.T) {
 
 // The cut-off, pinned: changing it is a decision, made with the release.
 func TestClassicalUntil(t *testing.T) {
-	if want := time.Date(2027, 1, 15, 0, 0, 0, 0, time.UTC); !classicalUntil.Equal(want) || classicalUntil.Location() != time.UTC {
+	if want := time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC); !classicalUntil.Equal(want) || classicalUntil.Location() != time.UTC {
 		t.Errorf("classicalUntil is %v, want %v", classicalUntil, want)
 	}
 	if classicalKeep < 500*time.Hour {
