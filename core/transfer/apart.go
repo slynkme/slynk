@@ -29,15 +29,16 @@ import (
 // on the beat of cover messages, each takes a blank message's place in turn
 // instead.
 //
-// What it hides, and what it doesn't: the two go about 10 to 25 seconds
-// apart (about 12 to 30 rounds), and anyone with the address can see which
+// What it hides, and what it doesn't: the two go about 6 to 16 seconds
+// apart (about 8 to 20 rounds), and anyone with the address can see which
 // rounds delivered to the mailbox, so two single messages close together can
 // still be noticed; it takes away the two-in-one-round shape, not every sign
 // of a pair. The pause was first drawn wide (5 to 60 s, 2026-10-18), so the
 // pair looked more like a message and a later follow-up; once it was always
 // on, the wait was made shorter (2026-10-19: a minute was too long; the
-// pieces at most about 30 s apart), keeping the second in a round
-// of its own. At today's traffic it doesn't make a sender
+// pieces at most about 30 s apart), and shorter again once every first or
+// anonymous message went this way (2026-12-04: a pair no longer tells one
+// kind of sender from another), keeping the second in a round of its own. At today's traffic it doesn't make a sender
 // harder for a gateway operator to find either: two rounds can be matched to
 // the mailbox's as one can, and give more to go on (to a gateway, the pair's
 // crowd is the senders seen in both rounds, smaller than a single round's
@@ -64,10 +65,10 @@ import (
 const (
 	// apartPauseMin to apartPauseMax is the random pause before the second,
 	// once the first's round has finished: with the first's wait for its
-	// round's result (5 to 10 s on mainnet, 2026-10-18), the two go about 10
-	// to 25 s apart.
-	apartPauseMin = 2 * time.Second
-	apartPauseMax = 15 * time.Second
+	// round's result (5 to 10 s on mainnet, 2026-10-18), the two go about 6
+	// to 16 s apart.
+	apartPauseMin = 1 * time.Second
+	apartPauseMax = 6 * time.Second
 	// apartRounds is the most rounds from the first's the second may go in,
 	// either way: about eleven minutes at the network's pace (a round about
 	// every 0.8 s), enough for every try at the second, each after a pause.

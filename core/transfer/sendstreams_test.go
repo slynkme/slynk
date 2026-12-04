@@ -507,9 +507,9 @@ func TestSendNoticeAtApart(t *testing.T) {
 	}
 }
 
-// The pause before the second half stays within its bounds (2 to 15 s, chosen
-// on 2026-10-19 to keep the pieces at most about 30 s apart,
-// with the first's 5 to 10 s wait for its round; a wrong bound would panic at
+// The pause before the second half stays within its bounds (1 to 6 s, chosen
+// on 2026-12-04; 2 to 15 s before, which kept the pieces at most about 30 s
+// apart, with the first's 5 to 10 s wait for its round; a wrong bound would panic at
 // run time, and every
 // other test replaces apartPause), and the window holds the sender's slowest
 // success: every try at the second after the longest pause (or cover gap),
@@ -527,7 +527,7 @@ func TestApartTiming(t *testing.T) {
 	if len(seen) < 3 {
 		t.Fatalf("pauses hardly vary: %v", seen)
 	}
-	if apartPauseMin < time.Second || apartPauseMax > 15*time.Second || apartPauseMax-apartPauseMin < 10*time.Second {
+	if apartPauseMin < time.Second || apartPauseMax > 15*time.Second || apartPauseMax-apartPauseMin < 4*time.Second {
 		t.Fatalf("pause %s-%s: the pieces are meant to go at most about 30 s apart", apartPauseMin, apartPauseMax)
 	}
 	const search, wait = 45 * time.Second, noticeRoundTimeout

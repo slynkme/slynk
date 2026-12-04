@@ -54,7 +54,7 @@ describe('no switch', () => {
   test('the core tells the page when the first piece is delivered, before the pause', () => {
     const apart = read('../../core/transfer/apart.go')
     assert.match(apart, /a\.streams, a\.first = sealed, r\n[^\n]*\n\t\tif job\.progress != nil \{\n\t\t\tjob\.progress\("apart", 1, 2\)\n\t\t\}\n\t\treturn noticeResult\{\}, false/)
-    assert.match(apart, /apartPauseMin = 2 \* time\.Second\n\tapartPauseMax = 15 \* time\.Second/)
+    assert.match(apart, /apartPauseMin = 1 \* time\.Second\n\tapartPauseMax = 6 \* time\.Second/)
     assert.match(read('../../core/transfer/inbox.go'), /\tjob\.progress = progress\n/)
   })
 })

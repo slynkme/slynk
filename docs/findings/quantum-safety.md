@@ -118,8 +118,9 @@ message fills exactly two, leaving 652 bytes for text (about 1,210 characters of
 English letter after compression). The pieces go one at a time
 ([apart.go](../../core/transfer/apart.go)): the first, either half at random, is sealed
 for its own round; once that round succeeds, the second goes with the same bytes after a
-random 2-to-15-second pause, in a round of its own no more than 800 rounds away. They
-arrive about 10 to 25 seconds apart. The second is retried, up to 3 times, only if its
+random 1-to-6-second pause, in a round of its own no more than 800 rounds away. They
+arrive about 6 to 16 seconds apart (the pause was 2 to 15 seconds until December 2026,
+when every first or anonymous message began to go this way). The second is retried, up to 3 times, only if its
 round certainly failed, since two copies both arriving would be visible to anyone
 fetching the mailbox; if the first fails, the second never goes.
 
