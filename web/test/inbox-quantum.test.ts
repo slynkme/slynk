@@ -541,13 +541,22 @@ describe('the wording', () => {
     const about = read('../about/index.html').replace(/\s+/g, ' ')
     assert.match(about, /may be able to tell which internet address sent a message to that inbox/)
     // Two pieces a few seconds apart, always (2026-10-19): what that hides and what it doesn't.
-    assert.match(about, /Until the first reply, and always for anonymous messages, a message to it travels as two pieces, sent a few seconds apart, each in a round of its own, so it takes a little longer\./)
+    assert.match(about, /Until the first reply, and always for anonymous messages, a message travels as two pieces, sent a few seconds apart, each in a round of its own, so it takes a little longer\./)
     assert.match(about, /someone watching the inbox could notice two messages arriving close together\. Cover messages don’t help here, as they’re single pieces; a VPN keeps your internet address from them\./)
-    assert.match(about, /every message comes to the same inbox, marked with a padlock \(secure\) or an atom \(quantum-safe\)\. Share, in the inbox, gives either address\./)
+    // One address: nothing of a second, except the answer that says where it went.
+    assert.match(about, /Every inbox is quantum-safe: messages to it are built to stay closed even if a large quantum computer is one day built/)
+    assert.match(about, /In the inbox, each one is marked with an atom\./)
+    assert.ok(!/two addresses|secure address|either address|padlock \(secure\)/.test(about))
+    assert.match(about, /<details id="inbox-short-links"> <summary>What happened to the shorter inbox links\?<\/summary>/)
+    assert.match(about, /so Slynk removed the shorter address: every inbox has one address, the quantum-safe one\./)
+    assert.match(about, /in the 28 days after it, are still opened, and marked with an open padlock\. Later ones aren’t opened, and the inbox tells its owner how many there were\./)
+    // What isn't quantum-safe yet is said.
+    assert.match(about, /Two things aren’t quantum-safe yet\./)
+    assert.match(about, /It stays closed as long as either method holds\./)
     assert.ok(!/under its own tab|the tab of its latest/.test(about))
-    assert.match(about, /about 1,700 characters as a link/)
+    assert.match(about, /The link is about 1,700 characters/)
     // Replies: quantum-safe, and single pieces from the first reply on.
-    assert.match(about, /Replies are quantum-safe too\. When someone writes to the quantum-safe address and lets the owner reply, their message also carries a reply key/)
+    assert.match(about, /Replies are quantum-safe too\. When someone writes to an inbox and lets the owner reply, their message also carries a reply key/)
     assert.match(about, /From the first reply on, each message in the conversation travels as a single piece, like any other\./)
     // Hedged as the rest is ("built to hold"): RFC 9180 says PSK mode's quantum resistance isn't proven.
     assert.match(about, /so they’re built to stay closed even to someone who could break the usual lock/)

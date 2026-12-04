@@ -990,45 +990,75 @@
               <details id="inbox-quantum">
                 <summary>What’s a quantum-safe inbox?</summary>
                 <p>
-                  Every inbox has two addresses, made from the same passphrase: a secure one and a longer, quantum-safe one.
-                  People can write to either, and every message comes to the same inbox, marked with a padlock (secure) or an
-                  atom (quantum-safe). Share, in the inbox, gives either address.
+                  Every inbox is quantum-safe: messages to it are built to stay closed even if a large quantum computer is
+                  one day built, or a weakness is found in the older kind of encryption most apps rely on. That matters for
+                  messages that should stay private for many years, perhaps decades. In the inbox, each one is marked with
+                  an atom.
                 </p>
                 <p>
-                  The quantum-safe address is for messages that should stay private for many years, perhaps decades: they’re
-                  built to stay closed even if a large quantum computer is one day built. It costs a little: a longer address, and first or
-                  anonymous messages take a little longer to send.
+                  It costs a little: an inbox’s link is long and its QR code detailed, and first or anonymous messages take
+                  a little longer to send.
                 </p>
                 <details class="more-about">
                   <summary>More detail</summary>
                   <p>
-                    The secure address uses encryption a large enough quantum computer could break, if one is ever built, and
-                    someone could keep copies of an inbox’s messages while the network holds them, hoping to open them then.
-                    Messages to the quantum-safe address are also encrypted with ML-KEM, the method the US standards body NIST
-                    published in 2024 to resist quantum computers, and stay closed as long as either method holds. As far as Slynk knows, no other app on the xx network has an address like this: one you can
+                    Someone could keep copies of an inbox’s messages while the network holds them, hoping to open them years
+                    later. So each message is encrypted two ways at once: with X25519, the kind of encryption most apps have
+                    relied on, and with ML-KEM, the method the US standards body NIST published in 2024 to resist quantum
+                    computers. It stays closed as long as either method holds. As far as Slynk knows, no other app on the xx network has an address like this: one you can
                     share openly, for private messages protected against quantum computers.
                   </p>
                   <p>
-                    Replies are quantum-safe too. When someone writes to the quantum-safe address and lets the owner reply,
+                    Replies are quantum-safe too. When someone writes to an inbox and lets the owner reply,
                     their message also carries a reply key for the owner’s replies, so they’re built to stay closed even to
                     someone who could break the usual lock. From the first reply on, each message in the conversation travels
                     as a single piece, like any other.
                   </p>
                   <p>
-                    Until the first reply, and always for anonymous messages, a message to it travels as two pieces, sent a few
-                    seconds apart, each in a round of its own, so it takes a little longer. Few people send quantum-safe
-                    messages yet, so someone running one of the network’s gateways may be able to tell which internet address
+                    Until the first reply, and always for anonymous messages, a message travels as two pieces, sent a few
+                    seconds apart, each in a round of its own, so it takes a little longer. Few people on the xx network send
+                    messages like this yet, so someone running one of the network’s gateways may be able to tell which internet address
                     sent a message to that inbox, and someone watching the inbox could notice two messages arriving close
                     together. Cover messages don’t help here, as they’re single pieces; a VPN keeps your internet address from
-                    them. The address is longer too, about 1,700 characters as a link, and its QR code is more detailed: print
-                    it larger, and scan it from closer.
+                    them. The link is about 1,700 characters, and its QR code is detailed: print
+                    it large, and scan it from close up.
                   </p>
                   <p>
-                    Anyone who has the quantum-safe address can work out the secure one, so an organisation that wants every
-                    message quantum-safe should publish only the quantum-safe address.
+                    Two things aren’t quantum-safe yet. The check that an inbox’s link hasn’t been altered, and the proof of
+                    which inbox a message came from, use signatures that a large quantum computer could forge: that would
+                    let someone pretend, not read messages already sent. And the xx network’s mixing, which hides who wrote
+                    to whom, isn’t built to resist quantum computers.
                   </p>
                 </details>
                 <p class="source-link" data-source="docs/findings/quantum-safety.md"><a target="_blank" rel="noopener noreferrer">Read the technical write-up</a></p>
+              </details>
+              <details id="inbox-short-links">
+                <summary>What happened to the shorter inbox links?</summary>
+                <p>
+                  Until December 2026 every inbox also had a second, shorter address. Messages to it were encrypted the older
+                  way only, which a large enough quantum computer could break, so someone keeping copies of them now could
+                  open them then. Security agencies and large technology firms now advise moving to quantum-safe encryption
+                  without waiting, so Slynk removed the shorter address: every inbox has one address, the quantum-safe one.
+                </p>
+                <p>
+                  Your inbox, its passphrase and its messages are unchanged, and its long link was always there, under
+                  Share. If you published the shorter link or its QR code, replace it with the one Share gives now.
+                </p>
+                <details class="more-about">
+                  <summary>More detail</summary>
+                  <p>
+                    A shorter link can’t be written to any more: the page says so before it connects to anything. Messages
+                    sent to a shorter address before the change, and by older copies of Slynk in the 28 days after it,
+                    are still opened, and marked with an open padlock. Later ones aren’t opened, and the inbox tells its
+                    owner how many there were.
+                  </p>
+                  <p>
+                    A conversation with someone who only ever wrote to the shorter address can be read but not replied to:
+                    to carry on, they need to write to the inbox’s link. The desktop app before version 1.1.0 can still
+                    write to shorter addresses, so update it.
+                  </p>
+                </details>
+                <p class="source-link" data-source="docs/findings/decisions.md"><a target="_blank" rel="noopener noreferrer">Read why</a></p>
               </details>
             </div>
 
@@ -1050,8 +1080,8 @@
                   <summary>More detail</summary>
                   <p>
                     A<!-- when INBOX_FILES --> short<!-- /when --> message travels as a single piece, exactly the same size as
-                    every other, which makes it hard to pick out. To a quantum-safe inbox, a first or anonymous message
-                    travels as two pieces, sent a few seconds apart.
+                    every other, which makes it hard to pick out. A first or anonymous message
+                    travels as two such pieces, sent a few seconds apart.
                   </p>
                   <!-- when INBOX_FILES -->
                   <p>
