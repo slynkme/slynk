@@ -55,6 +55,7 @@ export interface LookbackState {
   finished: boolean
   missing: number // once finished: rounds the network didn't hand over, still being tried
   doneFrom: number // while looking back: everything from then until now is collected (0: can't say)
+  oldDropped?: number // messages to the inbox's older (compact) address, dropped since it opened
 }
 
 export type CoreRequest =

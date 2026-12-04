@@ -24,14 +24,14 @@
 // its own (mine), in Inbox like any message, so they can check later what
 // went where. Kept with the rest the same way.
 //
-// Two addresses: every inbox has a compact address and a quantum-safe one,
-// and anyone may write to either. Inboxes are told apart by their compact
-// address (inboxKey), whichever was used. Messages that came to the
-// quantum-safe address are marked (qs). The owner sees one list with every
-// message in it (rather than a tab for each address), each with a marker for
-// how it came or went: a padlock, or an atom for quantum-safe. A
-// conversation's row is marked as its other side's newest message; with
-// nothing from them yet, as the owner's newest went (threadQs).
+// Two addresses: every inbox has a quantum-safe address, the one it shares
+// and is written to, and under it a compact one, which once was written to
+// as well. Inboxes are told apart by their compact address (inboxKey),
+// whichever was used. Messages that came quantum-safe are marked (qs); one
+// that came or went the older way, to a compact address, shows an open
+// padlock in the owner's one list. A conversation's row is marked as its
+// other side's newest message; with nothing from them yet, as the owner's
+// newest went, and with nothing at all it has no padlock (threadQs).
 //
 // Reply keys: a quantum-safe message including its sender's inbox
 // gives the owner that inbox's reply keys for them, and the owner's replies
@@ -243,7 +243,7 @@ const older = (a: MailItem, b: MailItem) => when(a) - when(b) || (a.id < b.id ? 
 const later = (a: SentItem, b: SentItem) => a.at > b.at || (a.at === b.at && a.id > b.id)
 
 /** A conversation's mark: as their newest message came, or, with nothing from them, as the owner's newest went. */
-const marked = (heard: MailItem | undefined, x: SentItem | undefined) => (heard ? !!heard.qs : !!x && sentQs(x))
+const marked = (heard: MailItem | undefined, x: SentItem | undefined) => (heard ? !!heard.qs : !x || sentQs(x))
 
 /** Where a message goes in a list sorted by `older`. */
 function place(list: MailItem[], i: MailItem): number {
@@ -306,7 +306,6 @@ export class Mailbox {
    * The address the owner shared last is the quantum-safe one:
    * Share opens on it. First, the one chosen as the inbox was made.
    */
-  sharesQs = false
   /**
    * Everything the network handed over up to this time (ms since 1970) is
    * here: set when a look-back finishes with nothing left missing. 0: unknown,
@@ -1362,7 +1361,6 @@ export class Mailbox {
     return {
       v: 1,
       label: this.label,
-      ...(this.sharesQs ? { prefer: 'qs' as const } : {}),
       covered: this.covered,
       ...(this.done ? { done: { ...this.done } } : {}),
       folders: this.folderList.map((f) => ({ ...f })),
@@ -1432,7 +1430,6 @@ export class Mailbox {
     const box = new Mailbox()
     const d = (data ?? {}) as Partial<KeptMailbox>
     if (typeof d.label === 'string') box.label = cleanName(d.label)
-    box.sharesQs = d.prefer === 'qs'
     // Never a time in the future: that would skip what arrives until then.
     if (typeof d.covered === 'number' && d.covered > 0 && d.covered <= Date.now()) box.covered = d.covered
     const done = d.done as { from?: unknown; to?: unknown } | undefined
@@ -1607,7 +1604,7 @@ export class Mailbox {
 export interface KeptMailbox {
   v: 1
   label: string
-  prefer?: 'qs' // the address the owner shared last, when it's the quantum-safe one (it once meant the owner's main address)
+  prefer?: 'qs' // read and ignored: once the address the owner shared last, when an inbox had two
   covered: number
   done?: { from: number; to: number }
   folders: Folder[]

@@ -19,24 +19,11 @@ export const FACTS = [
   `${SITE_NAME} never sees what you send. It goes from your browser straight into the mixnet.`,
 ]
 
-// While a message goes to an anonymous inbox. There's no link, so nothing
-// about keys in links or files; and an inbox's address is public, so
-// nothing about keeping who's talking to whom private either.
-export const INBOX_FACTS = [
-  `Your message is sealed so that only the inbox’s owner can open it. Not ${SITE_ADDRESS}, and not the xx network.`,
-  'It travels as a single piece, exactly the same size as every other, so its length gives nothing away.',
-  FACTS[1],
-  FACTS[2],
-  FACTS[3],
-  FACTS[6],
-  FACTS[9],
-  FACTS[10],
-  FACTS[13],
-]
-
-// While a message goes to an inbox's quantum-safe address: two
-// pieces a few seconds apart, each in a round of its own (always,
-// since 2026-10-19), sealed to resist a future quantum computer too.
+// While a message goes to an anonymous inbox: two pieces a few seconds
+// apart, each in a round of its own (always, since 2026-10-19), sealed to
+// resist a future quantum computer too. There's no link, so nothing about
+// keys in links or files; and an inbox's address is public, so nothing about
+// keeping who's talking to whom private either.
 export const INBOX_FACTS_QS = [
   'Your message is sealed so that only the inbox’s owner can open it, in a way built to stay safe even against the quantum computers of the future.',
   'It travels as two pieces a few seconds apart, each exactly the same size as every other, so its length gives nothing away.',
@@ -51,7 +38,11 @@ export const INBOX_FACTS_QS = [
 
 // While a message goes with reply keys the inbox gave: sealed to
 // resist a future quantum computer too, in a single piece.
-export const INBOX_FACTS_REPLY = [INBOX_FACTS_QS[0], ...INBOX_FACTS.slice(1)]
+export const INBOX_FACTS_REPLY = [
+  INBOX_FACTS_QS[0],
+  'It travels as a single piece, exactly the same size as every other, so its length gives nothing away.',
+  ...INBOX_FACTS_QS.slice(2),
+]
 
 // While files or a longer message go to an inbox (INBOX_FILES, site.ts). An
 // upload is many pieces, so not the single-piece fact; its key travels only

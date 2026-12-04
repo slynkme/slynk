@@ -485,7 +485,7 @@ describe('the wording for replies', () => {
     // Not "only they can read it", which could mean the browsers.
     assert.deepEqual(
       copy.COMPARE_SENDER.find(([what]) => what === 'Your message'),
-      ['Your message', 'Encrypted end to end in the best ones', 'Encrypted end to end: sealed in your browser, opened only in the owner’s'],
+      ['Your message', 'Encrypted end to end in the best ones', 'Encrypted end to end with quantum-safe cryptography: sealed in your browser, opened only in the owner’s'],
     )
   })
 

@@ -13,12 +13,11 @@ import type { Core, InboxInfo } from '../core/client'
 import { saveBlob } from '../ui/save'
 import { LINK_ORIGIN } from '../home'
 import { inboxLink, inboxQrText } from './address'
-import { $, copyText, selectTab, wireTabs } from './dom'
+import { $, copyText } from './dom'
 import * as copy from './inboxCopy'
 import { normalizeWords, numberedWords } from './keyfile'
 import { keyFileBox } from './keyFileBox'
 import { MAX_NAME, cleanName } from './mailbox'
-import { markIcon } from './marker'
 import { drawQr, qrSvgFile } from './qr'
 import { rememberPassword, resetRememberPassword } from './rememberPw'
 
@@ -32,7 +31,7 @@ export interface CreateDeps {
    * quantum-safe address's tab was left selected, so the inbox's Share opens
    * on it.
    */
-  openInbox(words: string, label: string, remember: boolean, password: string, qs: boolean): void
+  openInbox(words: string, label: string, remember: boolean, password: string): void
 }
 
 type Step = 'purpose' | 'label' | 'words' | 'check' | 'ready'
@@ -166,20 +165,13 @@ export function setupCreate(deps: CreateDeps) {
     void showReady()
   })
 
-  // --- Ready to share: its two addresses, as tabs -------------------------------------
-  // The secure (compact) address's tab first, each with its marker, as the
-  // inbox's messages have them; the one left selected is where the inbox's
-  // Share opens, until another is shared.
+  // --- Ready to share: its address, the quantum-safe one -------------------------------
 
-  for (const tab of $('ni-tabs').querySelectorAll<HTMLElement>('[role="tab"]')) tab.prepend(markIcon(tab.dataset.qs === 'true'))
-
-  let readyQs = false // the quantum-safe address's tab is shown
-  let drawn = 0 // bumps on every switch, so a slow QR code doesn't land on the other tab
+  let drawn = 0 // bumps on every draw, so a slow QR code doesn't land on a later one
 
   async function showReady() {
     $('ni-name-shown').textContent = label()
     $('ni-name-shown').hidden = !label()
-    readyQs = false
     // Back here a second time: a password typed before stays.
     if (!$<HTMLInputElement>('ni-kf-pw').value) keyFile.reset()
     $<HTMLDetailsElement>('ni-show').open = false
@@ -187,20 +179,12 @@ export function setupCreate(deps: CreateDeps) {
     await showAddress()
   }
 
-  const shownAddress = () => (readyQs ? picked!.address4 : picked!.address)
-
   async function showAddress() {
     if (!picked) return
-    const qs = readyQs
-    const address = shownAddress()
-    const tab = $(qs ? 'ni-tab-qs' : 'ni-tab-secure')
-    selectTab($('ni-tabs'), tab)
-    $('ni-share').setAttribute('aria-labelledby', tab.id)
-    $('ni-share-lead').textContent = qs ? copy.READY_SHARE_QS : copy.READY_SHARE
-    $('ni-qs-what').hidden = !qs
+    const address = picked.address4
     $<HTMLInputElement>('ni-link').value = inboxLink(LINK_ORIGIN, address)
     const qr = $('ni-qr')
-    qr.classList.toggle('dense', qs)
+    qr.classList.add('dense')
     const run = ++drawn
     try {
       await drawQr(qr, inboxQrText(LINK_ORIGIN, address), () => run === drawn)
@@ -209,18 +193,11 @@ export function setupCreate(deps: CreateDeps) {
     }
   }
 
-  wireTabs($('ni-tabs'), (tab) => {
-    const qs = tab.dataset.qs === 'true'
-    if (qs === readyQs) return
-    readyQs = qs
-    void showAddress()
-  })
   $('ni-copy-link').addEventListener('click', () => void copyText($<HTMLInputElement>('ni-link').value, 'Link copied', deps.toast, $<HTMLInputElement>('ni-link')))
   $('ni-link').addEventListener('focus', () => $<HTMLInputElement>('ni-link').select())
   $('ni-save-qr').addEventListener('click', async () => {
     if (!picked) return
-    const qs = readyQs
-    saveBlob(await qrSvgFile(inboxQrText(LINK_ORIGIN, shownAddress())), copy.READY_QR_FILE(qs))
+    saveBlob(await qrSvgFile(inboxQrText(LINK_ORIGIN, picked.address4)), copy.READY_QR_FILE)
   })
   $('ni-open').addEventListener('click', () => {
     const words = picked?.words
@@ -228,9 +205,8 @@ export function setupCreate(deps: CreateDeps) {
     const remember = $<HTMLInputElement>('ni-remember').checked
     const password = remember ? rememberPassword('ni-remember-pw') : ''
     if (password === undefined) return // said why under the box
-    const qs = readyQs
     reset()
-    if (words) deps.openInbox(words, name, remember, password, qs)
+    if (words) deps.openInbox(words, name, remember, password)
   })
   // "Remember my passphrase on this device": the warnings, and the optional password, show as soon as it's switched on.
   // Saving it to the device is offered only while it's off: remembered, it needs no saving.
@@ -252,7 +228,6 @@ export function setupCreate(deps: CreateDeps) {
   function reset() {
     making++
     picked = undefined
-    readyQs = false
     drawn++
     checkAt = []
     keyFile.empty()

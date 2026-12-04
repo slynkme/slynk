@@ -61,19 +61,19 @@ describe('no switch', () => {
 
 describe('the composer and the sending screen', () => {
   test('say a first or anonymous message takes a bit longer, and what is happening', () => {
-    assert.equal(copy.TO_SIZE(false, true), 'Room for about 200 words. To a quantum-safe inbox, an anonymous or first message takes a bit longer.')
-    assert.equal(copy.TO_SIZE(true, true), 'Up to about 200 words fit in one message. To a quantum-safe inbox, an anonymous or first message takes a bit longer.')
+    assert.equal(copy.TO_SIZE(false, true), 'Room for about 200 words. An anonymous or first message takes a bit longer to send.')
+    assert.equal(copy.TO_SIZE(true, true), 'Up to about 200 words fit in one message. An anonymous or first message takes a bit longer to send.')
     assert.equal(copy.TO_SIZE(false, false), 'Room for about 300 words. A message this size travels as a single piece, the hardest kind to trace.')
     const size = between(main, 'function renderSize() {', '\n}\n')
-    // Two pieces: to a quantum-safe address, and not a reply sealed with keys (one piece).
-    assert.match(size, /const two = isQuantumSafe\(addressed\.address\) && !replyWithKeys\(\)\n  \$\('to-size'\)\.textContent = inboxCopy\.TO_SIZE\(INBOX_FILES, two\)\n  \$\('to-honest-qs'\)\.hidden = !two\n/)
+    // Two pieces, unless it's a reply sealed with keys (one piece).
+    assert.match(size, /const two = !replyWithKeys\(\)\n  \$\('to-size'\)\.textContent = inboxCopy\.TO_SIZE\(INBOX_FILES, two\)\n  \$\('to-honest-qs'\)\.hidden = !two$/)
     assert.equal(copy.SENDING_APART, 'Sending it in two parts…')
     assert.equal(copy.SENDING_APART_FIRST, 'First part delivered. The second follows shortly…')
     const send = between(main, 'async function sendToInbox() {', '/** The Delivered screen')
-    assert.match(send, /const apart = isQuantumSafe\(to\.address\) && !replyKeys\n/)
+    assert.match(send, /const apart = !replyKeys\n/)
     assert.match(send, /const next = apart \? inboxCopy\.SENDING_APART : inboxCopy\.SENDING_NOW\n/)
     assert.match(send, /else if \(stage === 'apart'\) \$\('p-detail'\)\.textContent = inboxCopy\.SENDING_APART_FIRST\n/)
-    assert.match(send, /startProgress\('Sending', next, replyKeys \? INBOX_FACTS_REPLY : apart \? INBOX_FACTS_QS : INBOX_FACTS\)/)
+    assert.match(send, /startProgress\('Sending', next, replyKeys \? INBOX_FACTS_REPLY : INBOX_FACTS_QS\)/)
   })
 
   test('the facts while it sends: two pieces a few seconds apart, or one with reply keys', () => {
@@ -84,15 +84,14 @@ describe('the composer and the sending screen', () => {
 })
 
 describe('"How it compares"', () => {
-  test('says quantum-safe for a message that goes quantum-safe, as its marker does', () => {
-    assert.deepEqual(copy.COMPARE_SENDER_QS.find(([what]) => what === 'Your message'), [
+  test('says quantum-safe, as every message to an inbox is', () => {
+    assert.deepEqual(copy.COMPARE_SENDER.find(([what]) => what === 'Your message'), [
       'Your message',
       'Encrypted end to end in the best ones',
       'Encrypted end to end with quantum-safe cryptography: sealed in your browser, opened only in the owner’s',
     ])
-    const others = (rows: [string, string, string][]) => rows.filter(([what]) => what !== 'Your message')
-    assert.deepEqual(others(copy.COMPARE_SENDER_QS), others(copy.COMPARE_SENDER))
-    assert.match(main, /openCompare\(addressed && \(isQuantumSafe\(addressed\.address\) \|\| replyWithKeys\(\)\) \? inboxCopy\.COMPARE_SENDER_QS : inboxCopy\.COMPARE_SENDER\)/)
+    assert.equal((copy as Record<string, unknown>).COMPARE_SENDER_QS, undefined)
+    assert.match(main, /openCompare\(inboxCopy\.COMPARE_SENDER\)/)
   })
 })
 
@@ -101,10 +100,10 @@ describe('the wording', () => {
     assert.equal(copy.QS_SHORT[1], 'Sending can take a little longer when you write to them for the first time, or anonymously: that adds a little more privacy.')
     assert.equal(
       copy.QS_WHY[3],
-      'Initial messages to a quantum-safe inbox, or those not in a conversation, are intentionally slower to send, to add a small amount of extra privacy. Not many people send quantum-safe messages yet, so the way they’re sent could stand out. Senders can safeguard their network privacy further, for example by using a VPN.',
+      'Initial messages to an inbox, or those not in a conversation, are intentionally slower to send, to add a small amount of extra privacy. Not many people on the xx network send messages this way yet, so the way they’re sent could stand out. Senders can safeguard their network privacy further, for example by using a VPN.',
     )
     // The sender's Good to know keeps the honest line, after the one about a VPN.
-    assert.equal(copy.TO_HONEST_QS, 'Not many people send quantum-safe messages yet, so the way yours is sent could stand out.')
+    assert.equal(copy.TO_HONEST_QS, 'Not many people on the xx network send messages this way yet, so the way yours is sent could stand out.')
     assert.match(between(html, 'data-copy="TO_HONEST_IP"', '</details>'), /<p class="note" id="to-honest-qs" data-copy="TO_HONEST_QS" hidden><\/p>/)
     for (const t of [copy.QS_WHY[3], ...copy.QS_SHORT, copy.SENDING_APART, copy.SENDING_APART_FIRST, copy.TO_SIZE(false, true), copy.TO_HONEST_QS, facts.INBOX_FACTS_QS[1]]) {
       assert.ok(!/\b(we|us|our)\b/i.test(t), t)

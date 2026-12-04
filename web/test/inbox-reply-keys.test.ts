@@ -20,7 +20,7 @@ import {
 } from '../src/inbox/address.ts'
 import { NOTICE_TEXT } from '../src/inbox/drop.ts'
 import { INBOX, Mailbox, hex, type Found } from '../src/inbox/mailbox.ts'
-import { INBOX_FACTS, INBOX_FACTS_QS, INBOX_FACTS_REPLY } from '../src/ui/facts.ts'
+import { INBOX_FACTS_QS, INBOX_FACTS_REPLY } from '../src/ui/facts.ts'
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8')
 
@@ -291,7 +291,7 @@ describe('the page and the bridge', () => {
   const bridge = read('../../core/cmd/wasm/inbox.go')
 
   test('a reply goes with a copy of the keys they gave, unless it no longer fits with them; its quantum-safety is noted', () => {
-    assert.match(owner, /let keys = box\.replyKeysFor\(x\.address\)\n {6}if \(keys && x\.upload === undefined && !fits\(text, textRoom\(x\.address, \{ nameBytes: textBytes\(x\.name\), reply: true \}\)\)\) \{\n {8}keys\.fill\(0\)\n {8}keys = undefined/)
+    assert.match(owner, /let keys = box\.replyKeysFor\(x\.address\)\n {6}if \(keys && isQuantumSafe\(x\.address\) && x\.upload === undefined && !fits\(text, textRoom\(x\.address, \{ nameBytes: textBytes\(x\.name\), reply: true \}\)\)\) \{\n {8}keys\.fill\(0\)\n {8}keys = undefined/)
     assert.match(owner, /: await deps\.sendReply\(x\.address, text, x\.name, keys, \(stage\) => stages\.set\(id, stage\)\)/)
     assert.match(owner, /box\.sentDone\(id, at, !!keys \|\| isQuantumSafe\(x\.address\)\)/)
     // The copy is wiped only once everything, a file's notice included, has gone.
@@ -319,12 +319,12 @@ describe('the page and the bridge', () => {
   test('the composer seals with their keys too, when it includes the inbox: a conversation that began quantum-safe stays so however it’s reached (the reviews’ finding)', () => {
     const send = main.slice(main.indexOf('async function sendToInbox()'), main.indexOf('/** The Delivered screen'))
     assert.match(send, /const replyKeys = including\(\) \? owner\.replyKeysFor\(to\.address\) : undefined/)
-    assert.match(send, /const apart = isQuantumSafe\(to\.address\) && !replyKeys\n/)
-    assert.match(send, /startProgress\('Sending', next, replyKeys \? INBOX_FACTS_REPLY : apart \? INBOX_FACTS_QS : INBOX_FACTS\)/)
+    assert.match(send, /const apart = !replyKeys\n/)
+    assert.match(send, /startProgress\('Sending', next, replyKeys \? INBOX_FACTS_REPLY : INBOX_FACTS_QS\)/)
     assert.match(send, /\} finally \{\n {4}replyKeys\?\.fill\(0\) \/\/ the worker has its own copy/)
     // The room and the size line follow: one piece, a reply's room.
     assert.match(main, /const replyWithKeys = \(\) => including\(\) && !!owner\?\.hasReplyKeys\(addressed!\.address\)/)
-    assert.match(main, /const two = isQuantumSafe\(addressed\.address\) && !replyWithKeys\(\)/)
+    assert.match(main, /const two = !replyWithKeys\(\)/)
     // An upload's notice from the composer (INBOX_FILES) looks them up as it goes.
     const announce = main.slice(main.indexOf('async function announceUpload('), main.indexOf('async function announceUpload(') + 2500)
     assert.match(announce, /const replyKeys = p\.include \? owner\.replyKeysFor\(p\.to\.address\) : undefined/)
@@ -333,7 +333,7 @@ describe('the page and the bridge', () => {
 
   test('the facts while a reply sealed with keys goes: quantum-safe, and a single piece', () => {
     assert.equal(INBOX_FACTS_REPLY[0], INBOX_FACTS_QS[0])
-    assert.equal(INBOX_FACTS_REPLY[1], INBOX_FACTS[1])
+    assert.deepEqual(INBOX_FACTS_REPLY.slice(2), INBOX_FACTS_QS.slice(2))
     assert.match(INBOX_FACTS_REPLY[1], /single piece/)
     assert.ok(!INBOX_FACTS_REPLY.some((f) => /two pieces/.test(f)))
   })

@@ -97,8 +97,8 @@ describe('the popup', () => {
     const texts = [copy.ADDR_CHECK_TITLE, copy.ADDR_CHECK_LEAD, copy.ADDR_CHECK_SAME, copy.ADDR_CHECK_SAME_INBOX(true), copy.ADDR_CHECK_SAME_INBOX(false), copy.ADDR_CHECK_OTHER, copy.ADDR_CHECK_BAD, copy.TO_CHECK_IT]
     for (const t of texts) assert.ok(!/\b(we|us|our)\b/i.test(t), t)
     assert.match(copy.ADDR_CHECK_SAME, /^It matches/)
-    assert.match(copy.ADDR_CHECK_SAME_INBOX(true), /same inbox: that’s its quantum-safe address, and you’re writing to its secure one/)
-    assert.match(copy.ADDR_CHECK_SAME_INBOX(false), /same inbox: that’s its secure address, and you’re writing to its quantum-safe one/)
+    assert.equal(copy.ADDR_CHECK_SAME_INBOX(true), 'It matches: this is the inbox you’re replying to.')
+    assert.equal(copy.ADDR_CHECK_SAME_INBOX(false), 'It’s the same inbox: that’s its older, shorter address. The one you’re writing to is the one to use.')
     assert.match(copy.ADDR_CHECK_OTHER, /^It doesn’t match: that’s a different inbox\. Make sure your link came from them before you write\.$/)
   })
 })

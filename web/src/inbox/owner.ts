@@ -50,7 +50,7 @@ import { saveBlob } from '../ui/save'
 import { safeName } from '../zip'
 import { LINK_ORIGIN } from '../home'
 import { addressFromInput, compactAddress, inboxLink, inboxQrText, isQuantumSafe, textBytes, textRoom } from './address'
-import { $, clone, copyText, fillParts, isolate, part, plainParts, selectTab, wireTabs } from './dom'
+import { $, clone, copyText, fillParts, isolate, part, plainParts } from './dom'
 import { attachMenu, closeMenus, type MenuItem } from './menu'
 import { DROP_LIMIT, NOTICE_TEXT, needsUpload } from './drop'
 import * as copy from './inboxCopy'
@@ -75,7 +75,7 @@ import {
 } from './kept'
 import { KeyFileError, MAX_BACKUP_FILE, normalizeWords, openSealedWords, parseKeyFile, readKeyFile, sealWords, type ParsedKeyFile } from './keyfile'
 import { ARCHIVE, INBOX, MAX_NAME, MAX_TITLE, Mailbox, WELCOME, cleanName, inboxKey, sentQs, type Contact, type FileNote, type Folder, type ListRow, type MailItem, type SentItem, type ThreadEntry } from './mailbox'
-import { closeMarks, closeMarksIn, markIcon, marker, setMarker } from './marker'
+import { closeMarks, closeMarksIn, marker, setMarker } from './marker'
 import { MAX_GIVEN_NAME } from './names'
 import { drawQr, qrSvgFile } from './qr'
 import { closeScan, openScan } from './scan'
@@ -303,6 +303,10 @@ export function setupOwner(deps: OwnerDeps) {
     // "No messages waiting" would be premature while some haven't been handed over.
     if (lookback?.finished && !failed && (count || !lookback.missing)) text = `${count ? copy.OWNER_COUNT(count) + '.' : copy.OWNER_NONE} ${text}`
     el.textContent = text
+    // Messages to the inbox's older address, dropped since it opened: the owner may want to share its link again.
+    const dropped = (!failed && lookback?.oldDropped) || 0
+    $('ib-old-dropped').hidden = !dropped
+    $('ib-old-dropped').textContent = dropped ? copy.OLD_DROPPED(dropped) : ''
     // The card's icon: a spinner while it works, a tick once it has looked back, "!" if it couldn't open.
     $('ib-status-card').dataset.state = failed || (opening && net.state === 'error') ? 'failed' : lookback?.finished ? 'done' : 'busy'
     // Screen readers hear when the stage changes, not every day counted.
@@ -855,29 +859,6 @@ export function setupOwner(deps: OwnerDeps) {
     if (e.key === 'Escape') closeRename()
   })
 
-  // --- Share: the two addresses as tabs -----------------------------------------------------
-  // The inbox's messages are all in one list, each with its marker, and its two
-  // addresses are tabs only where one is shared. Share opens on the one shared
-  // last (Mailbox.sharesQs, kept with the inbox when it's kept), at first the
-  // one chosen as it was made.
-
-  for (const tab of $('ib-tabs').querySelectorAll<HTMLElement>('[role="tab"]')) tab.prepend(markIcon(tab.dataset.qs === 'true'))
-
-  function renderShareTabs() {
-    const tab = $(box.sharesQs ? 'ib-tab-qs' : 'ib-tab-secure')
-    selectTab($('ib-tabs'), tab)
-    $('ib-share-panel').setAttribute('aria-labelledby', tab.id)
-  }
-
-  wireTabs($('ib-tabs'), (tab) => {
-    const qs = tab.dataset.qs === 'true'
-    if (qs === box.sharesQs) return
-    box.sharesQs = qs
-    changed()
-    renderShareTabs()
-    void fillShare()
-  })
-
   // --- Folders ------------------------------------------------------------------------------
 
   const builtIn = () => [copy.FOLDER_INBOX, copy.FOLDER_ARCHIVE]
@@ -1104,19 +1085,16 @@ export function setupOwner(deps: OwnerDeps) {
       )
 
   /**
-   * The composer stays as it is, taking either kind: once the box holds
-   * an inbox's address, or a name from the address book, a line says which kind it is.
+   * Once the box holds an inbox's older address, or the name of one saved in the address book,
+   * with no conversation that could carry a reply to it: a line says it can't be written to.
    */
   function renderNewKind() {
     const el = $('ib-new-kind')
-    const address = addressFromInput(newField.value) ?? (withBook() ? box.contactNamed(newField.value)?.address : undefined)
-    el.hidden = !address
-    if (!address) return el.replaceChildren()
-    const qs = isQuantumSafe(address)
-    if (el.dataset.qs !== String(qs) || !el.firstChild) {
-      el.dataset.qs = String(qs)
-      el.replaceChildren(markIcon(qs), qs ? copy.KIND_QS : copy.KIND_SECURE)
-    }
+    const given = addressFromInput(newField.value) ?? (withBook() ? box.contactNamed(newField.value)?.address : undefined)
+    const address = given && box.bestAddress(given)
+    const old = !!address && !isQuantumSafe(address) && !box.hasReplyKeys(address)
+    el.hidden = !old
+    el.textContent = old ? copy.OLD_NEW : ''
   }
   newField.addEventListener('input', renderNewKind)
 
@@ -1290,7 +1268,7 @@ export function setupOwner(deps: OwnerDeps) {
     const warn = careful(r.kind === 'thread' ? r.latest : undefined) ? copy.ROW_CAREFUL : r.kind === 'thread' && r.failed ? copy.ROW_FAILED : ''
     flag.hidden = !warn
     flag.textContent = warn
-    // How it came or went: a padlock, or an atom for quantum-safe; a conversation as their latest message came.
+    // How it came or went, if the older way (an open padlock); a conversation as their latest message came.
     // The welcome came no way at all.
     if (welcome) part(li, 'mark').replaceChildren()
     else setMarker(part(li, 'mark'), r.kind === 'thread' ? r.qs : !!r.item.qs, 'inbox')
@@ -1652,13 +1630,10 @@ export function setupOwner(deps: OwnerDeps) {
     $('ib-r-remove-text').textContent = welcome ? copy.WELCOME_REMOVE_ASK(keeping) : i.mine ? copy.MINE_REMOVE_ASK(keeping) : copy.REMOVE_ASK(keeping)
   }
 
-  /** A line of the welcome message, with the padlock and the atom it names shown after their names, as on the screens. */
+  /** A line of the welcome message. */
   function welcomeLine(text: string): HTMLElement {
     const p = document.createElement('p')
-    for (const bit of text.split(/(a padlock|an atom)/)) {
-      p.append(bit)
-      if (bit === 'a padlock' || bit === 'an atom') p.append(' ', markIcon(bit === 'an atom'))
-    }
+    p.append(text)
     return p
   }
 
@@ -2469,6 +2444,8 @@ export function setupOwner(deps: OwnerDeps) {
 
   /** The name the owner shows this inbox: the one they showed last, kept with the inbox when it's kept. */
   const chatAs = () => (chatWith ? box.shownTo(chatWith) : '')
+  /** Whether a message to this address can go: to a quantum-safe address, or as a reply sealed with the keys its inbox gave. */
+  const canReply = (address: Uint8Array) => isQuantumSafe(address) || box.hasReplyKeys(address)
   /**
    * How much one message can hold, packed (pack.ts), with this inbox included
    * and the name shown: sealed with the reply keys they gave, if they gave
@@ -2479,11 +2456,20 @@ export function setupOwner(deps: OwnerDeps) {
   function renderChatCompose() {
     const f = fillRoom(chatText.value, chatRoom())
     const room = $('ib-c-room')
-    // A conversation marked quantum-safe, with neither their quantum-safe address nor reply keys
-    // from them (a conversation from before reply keys): the reply can only go to their secure
-    // address, the standard way.
-    $('ib-c-not-qs').hidden = !(chatWith && box.threadQs(chatWith) && !isQuantumSafe(chatWith) && !box.hasReplyKeys(chatWith))
+    // With neither their quantum-safe address nor reply keys from them (they wrote to this
+    // inbox's older address), a reply could only go sealed the older way, and nothing does:
+    // the conversation is to read, and a line says how to carry on.
+    const old = !!chatWith && !canReply(chatWith)
+    $('ib-c-old').hidden = !old
     const send = $<HTMLButtonElement>('ib-c-send')
+    chatText.disabled = old
+    $<HTMLButtonElement>('ib-c-attach').disabled = old
+    if (old) {
+      room.hidden = true
+      $('ib-c-tray').hidden = true
+      send.disabled = true
+      return
+    }
     const wait = !(info && !opening && !failed)
     const upload = uploadMode()
     $('ib-c-attach').hidden = !INBOX_FILES
@@ -2584,8 +2570,8 @@ export function setupOwner(deps: OwnerDeps) {
     deliver(id)
   }
 
-  /** A reply whose address the core refused: gone from the conversation, its text back in the reply box. */
-  function refusedAddress(x: SentItem) {
+  /** A reply whose address the core refused, or that could only go the older way: gone from the conversation, its text back in the reply box. */
+  function refusedAddress(x: SentItem, why = copy.TO_BAD_ADDRESS_TITLE) {
     box.removeSent(x.id, false)
     forgetOutgoing(x.id)
     if (chatWith && inboxKey(chatWith) === x.to) {
@@ -2593,7 +2579,7 @@ export function setupOwner(deps: OwnerDeps) {
       if (!chatText.value.trim() && x.upload === undefined) chatText.value = new TextDecoder().decode(x.body)
     }
     changed()
-    deps.toast(copy.TO_BAD_ADDRESS_TITLE)
+    deps.toast(why)
   }
 
   /** Sends one of the owner's messages, after any still going: one at a time, in order. */
@@ -2608,12 +2594,21 @@ export function setupOwner(deps: OwnerDeps) {
       const text = new TextDecoder().decode(x.body)
       // Sealed with the reply keys they gave, if any: quantum-safe, in one message. Ones
       // that came while this waited its turn are used too, unless the text then doesn't fit, as
-      // when it was written without them: it goes as it was written. A copy of its own, which
-      // nothing can wipe while an upload runs, wiped once it has gone.
+      // when it was written without them to their quantum-safe address: it goes there as it was
+      // written. A copy of its own, which nothing can wipe while an upload runs, wiped once it
+      // has gone.
       let keys = box.replyKeysFor(x.address)
-      if (keys && x.upload === undefined && !fits(text, textRoom(x.address, { nameBytes: textBytes(x.name), reply: true }))) {
+      if (keys && isQuantumSafe(x.address) && x.upload === undefined && !fits(text, textRoom(x.address, { nameBytes: textBytes(x.name), reply: true }))) {
         keys.fill(0)
         keys = undefined
+      }
+      // To their older address without keys (written before this, and waiting since): it could
+      // only go sealed the older way, so it doesn't go.
+      if (!keys && !isQuantumSafe(x.address)) {
+        going = undefined
+        refusedAddress(x, copy.OLD_ADDRESS_TITLE)
+        renderSoon()
+        return
       }
       try {
         const at =
@@ -2630,6 +2625,7 @@ export function setupOwner(deps: OwnerDeps) {
         // The core refused the address itself: no try will ever go, so the message comes back to
         // the reply box rather than staying on to be what this conversation is written to.
         if (errorCode(e) === 'address') refusedAddress(x)
+        else if (errorCode(e) === 'old-address') refusedAddress(x, copy.OLD_ADDRESS_TITLE)
         else {
           box.sentFailed(id)
           if (errorCode(e) === 'unconfirmed') unconfirmed.add(id)
@@ -3259,8 +3255,7 @@ export function setupOwner(deps: OwnerDeps) {
    * device; label: the owner's name for it, from the saved passphrase or creating it.
    */
   /** Reads what's kept for an inbox, once more after a moment if the browser's storage doesn't answer (a passing hiccup). */
-  /** opts.qs: the quantum-safe address was chosen as it was made: Share opens on it. */
-  async function open(words: string, opts: { keep?: boolean; label?: string; remember?: boolean; password?: string; qs?: boolean; restore?: Mailbox } = {}): Promise<'ok' | 'words' | 'already'> {
+  async function open(words: string, opts: { keep?: boolean; label?: string; remember?: boolean; password?: string; restore?: Mailbox } = {}): Promise<'ok' | 'words' | 'already'> {
     if (info) return 'already'
     // Pasted as "Copy the words" gives them, numbered, or typed with stray capitals or commas.
     words = normalizeWords(words)
@@ -3332,11 +3327,6 @@ export function setupOwner(deps: OwnerDeps) {
     box.addWelcome()
     if (!box.label && opts.label) {
       box.label = cleanName(opts.label)
-      changed()
-    }
-    // Share opens first on the address chosen as it was made.
-    if (opts.qs !== undefined && box.sharesQs !== opts.qs) {
-      box.sharesQs = opts.qs
       changed()
     }
     if (opts.keep && !kept()) await startKeeping(true)
@@ -3426,16 +3416,16 @@ export function setupOwner(deps: OwnerDeps) {
     closeMarks() // a marker's note too
   }
 
-  /** The address Share gives: the one shared last, or chosen as it was made. */
-  const sharedAddress = () => (info ? (box.sharesQs ? info.address4 : info.address) : undefined)
-  let drawn = 0 // bumps on every fill, so a slow QR code doesn't land after a switch of tabs
+  /** The address Share gives: the inbox's quantum-safe one, the only one written to. */
+  const sharedAddress = () => info?.address4
+  let drawn = 0 // bumps on every fill, so a slow QR code doesn't land on a later one
 
   async function fillShare() {
     const address = sharedAddress()
     if (!address) return
     $<HTMLInputElement>('ib-link').value = inboxLink(LINK_ORIGIN, address)
     const qr = $('ib-qr')
-    qr.classList.toggle('dense', isQuantumSafe(address))
+    qr.classList.add('dense')
     const run = ++drawn
     try {
       await drawQr(qr, inboxQrText(LINK_ORIGIN, address), () => run === drawn && !$('ib-share-box').hidden)
@@ -3450,14 +3440,13 @@ export function setupOwner(deps: OwnerDeps) {
     $('ib-share-box').hidden = false
     $('ib-share').textContent = copy.OWNER_HIDE_SHARE
     $('ib-share').setAttribute('aria-expanded', 'true')
-    renderShareTabs()
     await fillShare()
   })
   $('ib-copy').addEventListener('click', () => void copyText($<HTMLInputElement>('ib-link').value, 'Link copied', deps.toast, $<HTMLInputElement>('ib-link')))
   // The same printable code as after creating the inbox, for posters and leaflets.
   $('ib-save-qr').addEventListener('click', async () => {
     const address = sharedAddress()
-    if (address) saveBlob(await qrSvgFile(inboxQrText(LINK_ORIGIN, address)), copy.READY_QR_FILE(isQuantumSafe(address)))
+    if (address) saveBlob(await qrSvgFile(inboxQrText(LINK_ORIGIN, address)), copy.READY_QR_FILE)
   })
   $('ib-link').addEventListener('focus', () => $<HTMLInputElement>('ib-link').select())
 

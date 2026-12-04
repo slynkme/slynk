@@ -48,7 +48,7 @@ test('files saved from the site begin with its name', async () => {
   const copy = await import('../src/inbox/inboxCopy.ts')
   assert.equal(zipName(new Date(2026, 9, 22)), 'slynk-2026-10-22.zip')
   assert.equal(KEY_FILE_NAME, 'slynk-passphrase-backup.txt')
-  assert.deepEqual([copy.READY_QR_FILE(false), copy.READY_QR_FILE(true)], ['slynk-inbox-qr.svg', 'slynk-quantum-safe-inbox-qr.svg'])
+  assert.equal(copy.READY_QR_FILE, 'slynk-inbox-qr.svg')
   assert.match(read('../src/ui/share.ts'), /safeName\(item\.name, `\$\{FILE_PREFIX\}-file`\)/)
   assert.match(read('../src/ui/notify.ts'), /const BASE_TITLE = SITE_NAME/)
 })

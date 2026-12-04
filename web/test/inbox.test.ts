@@ -21,7 +21,7 @@ import { KEY_FILE_NAME, KeyFileError, MAX_KEY_FILE, isKeyFile, makeKeyFile, norm
 import { buildLinkV2, parseLinkFragment, toBase64url } from '../src/linkv2.ts'
 import { LINK_LENGTH, linkToFragment } from '../src/payload.ts'
 import type { Derive } from '../src/password.ts'
-import { FACTS, INBOX_FACTS } from '../src/ui/facts.ts'
+import { FACTS, INBOX_FACTS_QS } from '../src/ui/facts.ts'
 import { seenOn } from './helpers/pages.ts'
 
 // The golden inbox of core/transfer/inbox_test.go ("abandon" x11, "about").
@@ -330,7 +330,7 @@ describe('the inbox wording', () => {
     assert.ok(!Object.keys(copy).some((k) => k.startsWith('NAME_')), 'the name picker is gone')
     assert.ok(!texts.some((t) => /name matches|codename|check (this|its) name/i.test(t)))
     assert.match(copy.TO_CHECK, /Make sure this link came from their own website, poster or leaflet/)
-    assert.equal(copy.READY_SHARE, 'This is your inbox link. Share it or its QR code wherever people should find you.')
+    assert.equal(copy.READY_SHARE, 'This is your inbox link. Share it or its QR code wherever people should find you. The link is long and its QR code detailed: print the code large, and scan it from close up.')
     // Where anyone people need to reach in confidence puts it, and a website, where people can check it's theirs.
     assert.equal(copy.READY_WHERE, 'If people need to reach you in confidence, put the code wherever they’ll see it: on posters, leaflets and notice boards, and on your website, where they can check it’s really yours.')
     assert.ok(!('READY_CHECK' in copy))
@@ -348,7 +348,7 @@ describe('the inbox wording', () => {
     assert.equal(copy.READY_SHOW, 'Show inbox link / QR code')
     const fold = step.slice(step.indexOf('<details class="link-opts ready-share" id="ni-show">'), step.indexOf('data-copy="READY_KEEP"'))
     assert.match(fold, /^<details class="link-opts ready-share" id="ni-show">\s*<summary><span data-copy="READY_SHOW"><\/span><\/summary>/)
-    for (const inside of ['id="ni-tabs"', 'id="ni-share-lead"', 'id="ni-link"', 'id="ni-qr"', 'id="ni-save-qr"', 'data-copy="READY_WHERE"', 'data-copy="READY_AGAIN"']) {
+    for (const inside of ['data-copy="READY_SHARE"', 'data-qs-why="ready"', 'id="ni-link"', 'id="ni-qr"', 'id="ni-save-qr"', 'data-copy="READY_WHERE"', 'data-copy="READY_AGAIN"']) {
       assert.equal((step.match(new RegExp(inside, 'g')) ?? []).length, 1, inside)
       assert.ok(fold.includes(inside), inside)
     }
@@ -384,7 +384,7 @@ describe('the inbox wording', () => {
     assert.match(copy.TO_THEIRS, /^Only the inbox’s owner can read your message\. What happens to it after that is up to them/)
     // Compressed: about 350 words of English fit one piece, 235 two; said with room to spare.
     assert.match(copy.TO_SIZE(false), /^Room for about 300 words\. A message this size travels as a single piece, the hardest kind to trace\.$/)
-    assert.match(copy.TO_SIZE(false, true), /^Room for about 200 words\. To a quantum-safe inbox, an anonymous or first message takes a bit longer\.$/)
+    assert.match(copy.TO_SIZE(false, true), /^Room for about 200 words\. An anonymous or first message takes a bit longer to send\.$/)
     assert.ok(!/Room for/.test(copy.TO_SIZE(true)) && !/Room for/.test(copy.TO_SIZE(true, true)), 'no limit claimed where files and longer messages go')
   })
 
@@ -399,9 +399,9 @@ describe('the inbox wording', () => {
   })
 
   test('the facts shown while sending to an inbox say nothing about links or files', () => {
-    assert.ok(INBOX_FACTS.length >= 8)
-    for (const f of INBOX_FACTS) {
-      assert.ok(FACTS.includes(f) || /single piece|only the inbox/.test(f), f)
+    assert.ok(INBOX_FACTS_QS.length >= 8)
+    for (const f of INBOX_FACTS_QS) {
+      assert.ok(FACTS.includes(f) || /two pieces|only the inbox/.test(f), f)
       assert.ok(!/\blink\b|#|files?\b|photo|talking to whom/i.test(f), f)
     }
   })

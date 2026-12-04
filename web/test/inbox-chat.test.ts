@@ -391,7 +391,7 @@ describe('sharing an open inbox', () => {
     const html = read('../index.html')
     const box = html.slice(html.indexOf('id="ib-share-box"'), html.indexOf('id="ib-lock-ask"'))
     assert.match(box, /<button class="btn small center" id="ib-save-qr" type="button" data-copy="READY_SAVE_QR"><\/button>/)
-    assert.match(read('../src/inbox/owner.ts'), /if \(address\) saveBlob\(await qrSvgFile\(inboxQrText\(LINK_ORIGIN, address\)\), copy\.READY_QR_FILE\(isQuantumSafe\(address\)\)\)/)
+    assert.match(read('../src/inbox/owner.ts'), /if \(address\) saveBlob\(await qrSvgFile\(inboxQrText\(LINK_ORIGIN, address\)\), copy\.READY_QR_FILE\)/)
   })
 })
 

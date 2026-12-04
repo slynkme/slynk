@@ -45,20 +45,17 @@ describe('where the markers are', () => {
     assert.ok(!html.includes('ib-r-mark'))
   })
 
-  test('the composer stays as it is, and says which kind it writes to: the sender’s card and New message', () => {
-    // The sender's card: after "To an anonymous inbox", a marker; an atom when it would go quantum-safe.
-    // After "To a quantum-safe anonymous inbox", which says so, the atom alone, and an (i) explains
-    // (in place of the "What's a quantum-safe inbox?" link).
-    assert.match(html, /<span class="to-kind"><span class="opts-label" id="to-label" data-copy="TO_LABEL"><\/span><span class="to-mark" id="to-mark"><\/span><button class="to-what" id="to-qs" type="button" data-qs-why="sender" data-copy-label="QS_WHAT" hidden><svg [^>]*><circle cx="12" cy="12" r="9" \/>/)
-    assert.match(main, /if \(isQuantumSafe\(addressed\.address\)\) setIcon\(\$\('to-mark'\), true\)\n {2}else setMarker\(\$\('to-mark'\), replyWithKeys\(\), 'sender'\)/)
-    assert.match(main, /\$\('to-qs'\)\.hidden = !qs\n/)
+  test('the composer says nothing of kinds: an (i) explains on the sender’s card, and New message speaks only of an older address', () => {
+    // The sender's card: after "To an anonymous inbox", an (i) that opens the short explainer. No marker: every message goes quantum-safe.
+    assert.match(html, /<span class="to-kind"><span class="opts-label" id="to-label" data-copy="TO_LABEL"><\/span><button class="to-what" id="to-qs" type="button" data-qs-why="sender" data-copy-label="QS_WHAT"><svg [^>]*><circle cx="12" cy="12" r="9" \/>/)
+    assert.ok(!html.includes('to-mark') && !main.includes('to-mark'))
     assert.ok(!/<button class="link-btn" id="to-qs"/.test(html), 'the text link is gone')
-    // New message: once the box holds an inbox's address (or a name from the book), which kind it is.
+    // New message: once the box holds an inbox's older address (or the name of one in the book),
+    // with no reply keys from that inbox, a line says it can't be written to.
     assert.match(html, /<p class="new-kind" id="ib-new-kind" role="status" hidden><\/p>/)
-    assert.match(owner, /const el = \$\('ib-new-kind'\)\n {4}const address = addressFromInput\(newField\.value\) \?\? \(withBook\(\) \? box\.contactNamed\(newField\.value\)\?\.address : undefined\)/)
-    assert.match(owner, /el\.replaceChildren\(markIcon\(qs\), qs \? copy\.KIND_QS : copy\.KIND_SECURE\)/)
-    assert.equal(copy.KIND_SECURE, 'Secure inbox')
-    assert.equal(copy.KIND_QS, 'Quantum-safe inbox')
+    assert.match(owner, /const old = !!address && !isQuantumSafe\(address\) && !box\.hasReplyKeys\(address\)\n {4}el\.hidden = !old\n {4}el\.textContent = old \? copy\.OLD_NEW : ''/)
+    assert.equal(copy.OLD_NEW, 'This is an older kind of inbox link: it can’t be written to any more.')
+    for (const gone of ['KIND_SECURE', 'KIND_QS', 'TO_LABEL_QS']) assert.equal((copy as Record<string, unknown>)[gone], undefined, gone)
     assert.match(owner, /newField\.addEventListener\('input', renderNewKind\)/)
     // Emptied as the step closes.
     assert.match(owner, /newField\.value = ''\n {4}renderNewKind\(\)/)
@@ -77,20 +74,20 @@ describe('where the markers are', () => {
 })
 
 describe('the markers themselves', () => {
-  test('a padlock and an atom, drawn as SVGs with no styles in them (the page’s rules forbid inline styles)', () => {
-    assert.match(marker, /export const LOCK_SVG =\n {2}'<svg viewBox="0 0 24 24"[^']*<rect [^']*<\/svg>'/)
-    assert.match(marker, /export const ATOM_SVG =\n {2}'<svg viewBox="0 0 24 24"[^']*(<ellipse [^']*){3}<circle [^']*<\/svg>'/)
+  test('one marker, an open padlock, drawn as an SVG with no styles in it (the page’s rules forbid inline styles)', () => {
+    assert.match(marker, /export const OLD_SVG =\n {2}'<svg viewBox="0 0 24 24"[^']*<rect [^']*<path [^']*<\/svg>'/)
+    for (const gone of ['LOCK_SVG', 'ATOM_SVG', 'markIcon', 'setIcon']) assert.ok(!marker.includes(gone), gone)
     assert.ok(!/style=|setAttribute\('style'/.test(marker), 'no style attributes')
     assert.ok(!/style=/.test(html), 'none in the page either')
-    // Which one, by the flag only.
-    assert.match(marker, /button\.innerHTML = qs \? ATOM_SVG : LOCK_SVG \/\/ fixed markup/)
-    assert.match(marker, /s\.innerHTML = qs \? ATOM_SVG : LOCK_SVG \/\/ fixed markup/)
+    // A quantum-safe message, as every one now is, carries nothing.
+    assert.match(marker, /if \(qs\) \{\n {4}wrap\.hidden = true\n {4}return wrap\n {2}\}/)
+    assert.match(marker, /button\.innerHTML = OLD_SVG \/\/ fixed markup/)
   })
 
   test('tapped, it says what it means in one line, with a link to the explainer; its name for screen readers', () => {
-    assert.match(marker, /button\.setAttribute\('aria-label', qs \? copy\.MARK_QS : copy\.MARK_SECURE\)/)
-    assert.match(marker, /textContent: qs \? copy\.MARK_QS_NOTE : copy\.MARK_SECURE_NOTE/)
-    assert.match(marker, /textContent: from === 'inbox' \? copy\.TABS_WHAT : copy\.QS_WHAT/)
+    assert.match(marker, /button\.setAttribute\('aria-label', copy\.MARK_OLD\)/)
+    assert.match(marker, /textContent: copy\.MARK_OLD_NOTE/)
+    assert.match(marker, /textContent: copy\.QS_WHAT/)
     assert.match(marker, /button\.setAttribute\('aria-expanded', 'true'\)/)
     // Closed by a tap elsewhere, Escape, or another marker.
     assert.match(marker, /document\.addEventListener\('pointerdown'/)
@@ -112,28 +109,24 @@ describe('the markers themselves', () => {
   })
 
   test('the words: short, plain, and never "we"', () => {
-    assert.equal(copy.MARK_SECURE, 'Secure')
-    assert.equal(copy.MARK_QS, 'Quantum-safe')
-    for (const t of [copy.MARK_SECURE_NOTE, copy.MARK_QS_NOTE]) {
-      assert.ok(t.length <= 100, t)
-      assert.equal(t.split(/[.!?](\s|$)/).filter((x) => x && x.trim()).length, 1, `one sentence: ${t}`)
+    assert.equal(copy.MARK_OLD, 'Sent the older way')
+    assert.equal(copy.MARK_OLD_NOTE, 'Sent the older way, to an inbox’s shorter address: not quantum-safe. That address is no longer used.')
+    assert.ok(copy.MARK_OLD_NOTE.length <= 100)
+    for (const t of [copy.MARK_OLD, copy.MARK_OLD_NOTE, copy.OLD_NEW, copy.OLD_CHAT, copy.OLD_DROPPED(1), copy.OLD_DROPPED(3), copy.OLD_ADDRESS_TITLE, copy.OLD_ADDRESS, copy.OLD_ADDRESS_INCLUDE]) {
       assert.ok(!/\b(we|us|our)\b/i.test(t), t)
+      assert.ok(!/quantum-proof|unbreakable|guarantee/i.test(t), t)
     }
-    assert.match(copy.MARK_SECURE_NOTE, /^Secure: /)
-    assert.match(copy.MARK_QS_NOTE, /^Quantum-safe: .*quantum computer/)
-    assert.ok(!/quantum-proof|unbreakable|guarantee/i.test(copy.MARK_QS_NOTE))
+    for (const gone of ['MARK_SECURE', 'MARK_QS', 'MARK_SECURE_NOTE', 'MARK_QS_NOTE']) assert.equal((copy as Record<string, unknown>)[gone], undefined, gone)
   })
 
-  test('the explainer shows each marker after its name, so the two are known on sight', () => {
+  test('the explainer is words alone: no markers to learn', () => {
     const why = read('../src/inbox/qsWhy.ts')
-    assert.match(why, /text\.split\(\/\(a padlock\|an atom\)\/\)/)
-    assert.match(why, /copy\.TABS_WHY\.map\(withMarks\)/)
-    // The words the icons follow are there to be found.
-    assert.match(copy.TABS_WHY[0], /a padlock \(secure\) or an atom \(quantum-safe\)/)
+    assert.ok(!/markIcon|padlock|atom/.test(why))
+    assert.ok(!/padlock|an atom/.test([...copy.QS_WHY, ...copy.QS_SHORT].join(' ')))
   })
 
-  test('styled: the atom in the accent colour, the note above what follows', () => {
-    assert.match(css, /\.mark\[data-qs='true'\] \.mark-btn,\n\.mark-icon\[data-qs='true'\] \{\n {2}color: var\(--accent\);/)
+  test('styled: quiet, the note above what follows', () => {
+    assert.ok(!/data-qs='true'|\.mark-icon/.test(css))
     assert.match(css, /\.mark-note \{\n {2}position: absolute;[\s\S]*?z-index: 25;/)
     assert.match(css, /\.card\.note-open \{\n {2}z-index: 10;/)
     // A target a finger can hit, larger than the icon.

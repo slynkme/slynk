@@ -59,34 +59,3 @@ export const plainParts = (parts: Part[]) => parts.map((p) => (typeof p === 'str
  */
 export const isolate = (name: string) => `${String.fromCharCode(0x2068)}${name}${String.fromCharCode(0x2069)}`
 
-/**
- * A row of tabs (role="tablist"): a click, or the arrow, Home and End keys,
- * picks one. The caller marks the one shown with selectTab.
- */
-export function wireTabs(list: HTMLElement, pick: (tab: HTMLButtonElement) => void) {
-  const tabs = () => [...list.querySelectorAll<HTMLButtonElement>('[role="tab"]')]
-  list.addEventListener('click', (e) => {
-    const tab = (e.target as Element).closest<HTMLButtonElement>('[role="tab"]')
-    if (tab) pick(tab)
-  })
-  list.addEventListener('keydown', (e) => {
-    const all = tabs()
-    const at = all.indexOf(document.activeElement as HTMLButtonElement)
-    if (at < 0) return
-    const to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: all.length - 1 }[e.key]
-    if (to === undefined) return
-    e.preventDefault()
-    const tab = all[(to + all.length) % all.length]
-    pick(tab)
-    tab.focus()
-  })
-}
-
-/** Marks the tab shown: selected, and the one the Tab key reaches. */
-export function selectTab(list: HTMLElement, tab: HTMLElement) {
-  for (const t of list.querySelectorAll<HTMLElement>('[role="tab"]')) {
-    const on = t === tab
-    t.setAttribute('aria-selected', String(on))
-    t.tabIndex = on ? 0 : -1
-  }
-}

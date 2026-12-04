@@ -9,7 +9,6 @@ import { setupCreate } from './inbox/create'
 import { DROP_LIMIT, fileNoticeBody, needsUpload } from './inbox/drop'
 import { fillCopy, fillParts, isolate, part } from './inbox/dom'
 import { wireQsWhy } from './inbox/qsWhy'
-import { setIcon, setMarker } from './inbox/marker'
 import { openCheck } from './inbox/check'
 import { openScanFor } from './inbox/scan'
 import { qrPngFile, qrSvg } from './inbox/qr'
@@ -54,7 +53,7 @@ import { FILE_PREFIX, INBOX_FILES, ONE_TIME_ONLY, SITE_NAME, opensHere } from '.
 import { LINK_ORIGIN } from './home'
 import { atTime, cancelOutcome, optionsSummary, putProblem, reserveProblem, unlockProblem, untilTime } from './ui/linkText'
 import { stallText, stoppedText } from './ui/stall'
-import { INBOX_FACTS, INBOX_FACTS_QS, INBOX_FACTS_REPLY, INBOX_UPLOAD_FACTS, rotateFacts } from './ui/facts'
+import { INBOX_FACTS_QS, INBOX_FACTS_REPLY, INBOX_UPLOAD_FACTS, rotateFacts } from './ui/facts'
 import { Eta, ago, capitalize, countLabel, day, duration, piecesText, size } from './ui/format'
 import { limitFor, meter } from './ui/meter'
 import { flagTab, initTabSignals, titleProgress } from './ui/notify'
@@ -2076,19 +2075,14 @@ const replyWithKeys = () => including() && !!owner?.hasReplyKeys(addressed!.addr
 const noticeRoom = () => (addressed ? textRoom(addressed.address, including() ? { nameBytes: textBytes(includeAs()), reply: replyWithKeys() } : undefined) : 0)
 
 /**
- * The room and how it travels, for the message as it would go now: a reply sealed with keys is one
- * piece. Beside "To an anonymous inbox", its marker: an atom when it would go
- * quantum-safe, to a quantum-safe address or sealed with the reply keys that inbox gave. Beside
- * "To a quantum-safe anonymous inbox", which says so, the atom alone, and the (i) explains.
+ * The room and how it travels, for the message as it would go now: two pieces a few seconds
+ * apart, so it takes a bit longer, or one for a reply sealed with the keys that inbox gave.
  */
 function renderSize() {
   if (!addressed) return
-  // Two pieces, a few seconds apart, so it takes a bit longer.
-  const two = isQuantumSafe(addressed.address) && !replyWithKeys()
+  const two = !replyWithKeys()
   $('to-size').textContent = inboxCopy.TO_SIZE(INBOX_FILES, two)
   $('to-honest-qs').hidden = !two
-  if (isQuantumSafe(addressed.address)) setIcon($('to-mark'), true)
-  else setMarker($('to-mark'), replyWithKeys(), 'sender')
 }
 
 function renderInclude() {
@@ -2132,10 +2126,7 @@ function applyMode() {
     // "Check it." follows the line asking them to check; a reply's address came with their message.
     $('to-check-it').hidden = !!theirs
     // With files off, as on slynk.me: messages only, and why.
-    const qs = isQuantumSafe(to.address)
-    $('to-label').textContent = qs ? inboxCopy.TO_LABEL_QS : inboxCopy.TO_LABEL
     renderSize()
-    $('to-qs').hidden = !qs
     $('to-only').hidden = INBOX_FILES
     $('to-links').hidden = !!name || !owner?.book() || !known
     if ($('to-links').hidden) showSaveForm(false)
@@ -2340,8 +2331,15 @@ function inboxUpload(): boolean {
   return !!addressed && INBOX_FILES && needsUpload(tray.count(), textBox.value, noticeRoom())
 }
 
+/**
+ * Whether the message would go sealed with X25519 alone, which nothing does: to an inbox's
+ * older address, unless as a reply sealed with the keys that inbox gave (the core refuses it too).
+ */
+const oldWay = () => !!addressed && !isQuantumSafe(addressed.address) && !replyWithKeys()
+
 function inboxBlocker(): string {
   if (!addressed?.checked) return 'Checking the address…'
+  if (oldWay()) return inboxCopy.OLD_ADDRESS_INCLUDE
   if (tray.count()) return inboxCopy.TO_FILES
   if (!textBox.value.trim()) return inboxCopy.TO_WRITE
   if (!fits(textBox.value, noticeRoom())) return inboxCopy.TO_TOO_LONG
@@ -2349,8 +2347,22 @@ function inboxBlocker(): string {
   return ''
 }
 
-/** Addresses the composer to an inbox. Nothing joins the mixnet until the visitor writes. */
+/**
+ * Addresses the composer to an inbox. Nothing joins the mixnet until the visitor writes. An
+ * inbox's older address can't be written to, and the visitor is told at once: only its owner's
+ * correspondent, holding the reply keys it gave, still writes to it, as a reply.
+ */
 async function addressTo(address: Uint8Array) {
+  if (!isQuantumSafe(address) && !(owner?.isOpen() && owner.hasReplyKeys(address))) {
+    if (addressed) {
+      switchDraft(draftKey(addressed), '')
+      addressed = undefined
+      applyMode()
+    }
+    setHero(heroNow())
+    fail(inboxCopy.OLD_ADDRESS_TITLE, inboxCopy.OLD_ADDRESS)
+    return
+  }
   const again = !!addressed && addressed.address.length === address.length && addressed.address.every((b, i) => b === address[i])
   switchDraft(draftKey(addressed), inboxKey(address))
   addressed = { address, checked: false }
@@ -2449,13 +2461,13 @@ async function sendToInbox() {
   const include = including() ? { name: includeAs(), ...(replyKeys ? { replyKeys } : {}) } : undefined
   // So a second identity started for this follows the Cover messages setting.
   if (separate) void core.setCover(settings().cover)
-  // To a quantum-safe address, two pieces a few seconds apart, each in a round of its own:
-  // a reply sealed with keys is one piece.
-  const apart = isQuantumSafe(to.address) && !replyKeys
+  // Two pieces a few seconds apart, each in a round of its own: a reply sealed with keys is
+  // one piece.
+  const apart = !replyKeys
   // Only what's happening: the separate identity says it's being made only when the core
   // connects it, the first time (it once showed on a send that didn't need one).
   const next = apart ? inboxCopy.SENDING_APART : inboxCopy.SENDING_NOW
-  startProgress('Sending', next, replyKeys ? INBOX_FACTS_REPLY : apart ? INBOX_FACTS_QS : INBOX_FACTS)
+  startProgress('Sending', next, replyKeys ? INBOX_FACTS_REPLY : INBOX_FACTS_QS)
   $('p-pct').textContent = '' // one piece, or two together: there's no percentage to show
   try {
     const at = await core.sendNotice(
@@ -2772,7 +2784,7 @@ function openCompare(rowsFor: [string, string, string][]) {
 // A message that goes quantum-safe says so: to a quantum-safe address, or
 // sealed with reply keys, as its marker shows.
 $('to-compare').addEventListener('click', () =>
-  openCompare(addressed && (isQuantumSafe(addressed.address) || replyWithKeys()) ? inboxCopy.COMPARE_SENDER_QS : inboxCopy.COMPARE_SENDER),
+  openCompare(inboxCopy.COMPARE_SENDER),
 )
 $('ni-compare').addEventListener('click', () => openCompare(inboxCopy.COMPARE_OWNER))
 compare.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => compare.close()))
@@ -2907,9 +2919,9 @@ owner.onOpened(showOpenedInbox)
 const create = setupCreate({
   core: () => core,
   toast,
-  openInbox: (words, label, remember, password, qs) => {
+  openInbox: (words, label, remember, password) => {
     owner
-      .open(words, { label, keep: remember, remember, password, qs })
+      .open(words, { label, keep: remember, remember, password })
       .then((result) => {
         if (result === 'ok') return showOpenedInbox()
         goHome()

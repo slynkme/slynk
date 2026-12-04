@@ -43,7 +43,7 @@ describe('the second identity connects when writing starts', () => {
 describe('what the sending screen says', () => {
   test('a separate identity only while one is being made; then sending', () => {
     const send = main.slice(main.indexOf('async function sendToInbox()'), main.indexOf('function delivered('))
-    assert.match(send, /const next = apart \? inboxCopy\.SENDING_APART : inboxCopy\.SENDING_NOW\n  startProgress\('Sending', next, replyKeys \? INBOX_FACTS_REPLY : apart \? INBOX_FACTS_QS : INBOX_FACTS\)/)
+    assert.match(send, /const next = apart \? inboxCopy\.SENDING_APART : inboxCopy\.SENDING_NOW\n  startProgress\('Sending', next, replyKeys \? INBOX_FACTS_REPLY : INBOX_FACTS_QS\)/)
     assert.match(send, /if \(stage === 'network' \|\| stage === 'identity'\) \$\('p-detail'\)\.textContent = inboxCopy\.SENDING_SEPARATE/)
     assert.match(send, /else if \(stage === 'ready'\) \$\('p-detail'\)\.textContent = next/)
     assert.ok(!/separate \? inboxCopy\.SENDING_SEPARATE/.test(send))

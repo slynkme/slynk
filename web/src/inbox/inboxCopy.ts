@@ -160,7 +160,8 @@ export const CHECK_BACK = 'Show phrase again'
 // --- Ready to share --------------------------------------------------------------------
 
 export const READY_TITLE = 'Your inbox is ready'
-export const READY_SHARE = 'This is your inbox link. Share it or its QR code wherever people should find you.'
+export const READY_SHARE =
+  'This is your inbox link. Share it or its QR code wherever people should find you. The link is long and its QR code detailed: print the code large, and scan it from close up.'
 export const READY_SAVE_QR = 'Save QR code'
 /**
  * The link and QR code, folded away under the choices, so the screen isn't taken for the end of the
@@ -183,62 +184,48 @@ export const READY_KEEP =
   'To read messages later, choose “Unlock my inbox” on the front page and use your passphrase. Open it at least once a week: messages wait on the xx network for up to about three weeks.'
 export const READY_OPEN = 'Open my inbox now'
 
-// --- Two addresses: tabs where one is shared, markers on messages -------------------------
-// Every inbox has two addresses from the same 12 words: its secure (compact)
-// one and a quantum-safe one. One inbox, rather than a tab for each address:
-// its messages in one list, each with a marker, a padlock (secure) or an atom
-// (quantum-safe); the two addresses as tabs only where one is shared, on the
-// ready screen and in Share, which opens on the one shared last.
+// --- One address, quantum-safe ------------------------------------------------------------
+// An inbox has one address to share, its quantum-safe one. It once had a
+// second, shorter one (its compact address), which older encryption alone
+// protected: nothing is sent to it any more, and what came to it before is
+// marked.
 
-/** The two addresses' tabs, on the ready screen and in Share: without "inbox", as it's one inbox. */
-export const TAB_SECURE = 'Secure'
-export const TAB_QS = 'Quantum-safe'
-export const TABS_LABEL = 'Your inbox’s two addresses'
-/** New message: which kind of inbox the box holds, once it holds an address. */
-export const KIND_SECURE = 'Secure inbox'
-export const KIND_QS = 'Quantum-safe inbox'
-/** The quantum-safe tab's lead on the ready screen, in place of READY_SHARE. */
-export const READY_SHARE_QS = 'This is your inbox’s quantum-safe link. It’s longer than usual, and its QR code more detailed: print the code larger, and scan it from closer.'
-export const READY_QR_FILE = (qs: boolean) => (qs ? `${FILE_PREFIX}-quantum-safe-inbox-qr.svg` : `${FILE_PREFIX}-inbox-qr.svg`)
-/** Opens the explainer: on the ready screen's quantum-safe tab, and the (i) and a marker's note on a sender's card. */
+export const READY_QR_FILE = `${FILE_PREFIX}-inbox-qr.svg`
+/** Opens the explainer: on the ready screen, in Share, the (i) on a sender's card and a marker's note. */
 export const QS_WHAT = 'What’s a quantum-safe inbox?'
-/** The (i) beside the tabs (the ready screen, Share), and the link in a marker's note on the owner's screens. */
-export const TABS_WHAT = 'About your inbox’s two addresses'
-/** The explainer (dialog #qs-why), as plain as it gets: why it exists, what it costs, and the honest line. */
+/** The explainer (dialog #qs-why), as plain as it gets: why, what it costs, and the honest line. */
 export const QS_TITLE = 'A quantum-safe inbox'
 export const QS_WHY = [
-  'Messages to an inbox are encrypted so that only its owner can open them. One day a quantum computer, a powerful new kind of computer, may be able to break that encryption which most apps use today, even on messages someone copied years before. A quantum-safe inbox is there for people in the most extreme circumstances.',
-  'Messages to it are also encrypted a newer way, built to hold even then.',
-  'It’s the same inbox, from the same passphrase, with a longer link and a more detailed QR code.',
-  'Initial messages to a quantum-safe inbox, or those not in a conversation, are intentionally slower to send, to add a small amount of extra privacy. Not many people send quantum-safe messages yet, so the way they’re sent could stand out. Senders can safeguard their network privacy further, for example by using a VPN.',
+  'Messages to an inbox are encrypted so that only its owner can open them. The encryption most apps have relied on may one day be broken, by a quantum computer (a powerful new kind of computer) or by a weakness found in it, even on messages someone copied years before.',
+  'So every message to an inbox is also encrypted a newer way, built to hold even then.',
+  'That’s why an inbox’s link is long and its QR code detailed.',
+  'Initial messages to an inbox, or those not in a conversation, are intentionally slower to send, to add a small amount of extra privacy. Not many people on the xx network send messages this way yet, so the way they’re sent could stand out. Senders can safeguard their network privacy further, for example by using a VPN.',
   'No other app on the xx network is known to have an address like this: one you can share openly, for private messages protected against quantum computers.',
 ]
 /**
- * From the (i) beside the atom on a sender's card, and a marker's note there: a short explainer,
- * the About page's answer for more. Every two-piece message is spread over two rounds, with no
- * switch, so it says only that it's slower.
+ * From the (i) on a sender's card: a short explainer, the About page's answer for more. Every
+ * two-piece message is spread over two rounds, with no switch, so it says only that it's slower.
  */
 export const QS_SHORT = [
-  'Messages to a quantum-safe inbox are encrypted so that only its owner can open them, in a way built to hold even against the quantum computers of the future.',
+  'Messages to an inbox are encrypted so that only its owner can open them, in a way built to hold even against the quantum computers of the future.',
   'Sending can take a little longer when you write to them for the first time, or anonymously: that adds a little more privacy.',
 ]
-/** From the owner's screens, first: the two addresses, and the markers on their messages. */
-export const TABS_TITLE = 'Your inbox’s two addresses'
-export const TABS_WHY = [
-  'Your inbox has two addresses, made from the same passphrase: a secure one and a quantum-safe one. People can write to either at any time, and every message comes to this one inbox, marked with a padlock (secure) or an atom (quantum-safe). Replies in a quantum-safe conversation are quantum-safe too.',
-  'For most people, the secure one is all they need.',
-]
-/** A marker's name (for screen readers, and on hover), and what it means in one line, shown when it's tapped. */
-export const MARK_SECURE = 'Secure'
-export const MARK_QS = 'Quantum-safe'
-export const MARK_SECURE_NOTE = 'Secure: encrypted so that only the inbox it was sent to can open it.'
-export const MARK_QS_NOTE = 'Quantum-safe: also encrypted a newer way, built to hold even against a future quantum computer.'
 /**
- * In a conversation marked quantum-safe, when the reply can only go to their secure address the
- * standard way: neither their quantum-safe address nor reply keys from them, as in a
- * conversation from before reply keys.
+ * The one marker left: on a message that came to an inbox's older address, or that the owner sent
+ * to one. Its name (for screen readers, and on hover), and what it means, shown when it's tapped.
  */
-export const CHAT_NOT_QS = 'This reply goes to their secure inbox: not quantum-safe.'
+export const MARK_OLD = 'Sent the older way'
+export const MARK_OLD_NOTE = 'Sent the older way, to an inbox’s shorter address: not quantum-safe. That address is no longer used.'
+/** New message: the box holds an inbox's older address. */
+export const OLD_NEW = 'This is an older kind of inbox link: it can’t be written to any more.'
+/**
+ * A conversation with someone who wrote to the inbox's older address: they gave no reply keys,
+ * so nothing can be sent back quantum-safe, and nothing goes any other way.
+ */
+export const OLD_CHAT = 'They wrote to your inbox’s older address, so you can’t reply here. To carry on, they need to write to your inbox link (Share, at the top).'
+/** Under the inbox's status: messages to its older address that came too late to be opened (the core's count). */
+export const OLD_DROPPED = (n: number) =>
+  `${n === 1 ? 'A message' : `${n} messages`} sent to your inbox’s older address ${n === 1 ? 'wasn’t' : 'weren’t'} opened: it no longer works. If you shared that address, share your inbox link again (Share, at the top).`
 
 // --- Opening an inbox ---------------------------------------------------------------------
 
@@ -663,7 +650,7 @@ export const WELCOME_BODY = [
   // Messages open in place, and several can be selected at once.
   'The list never shows what a message says: tap one to read it, and tap its top again or the Close button at the bottom to close it. When open, you can archive it, give it a title, or move it to a folder of your own. The tick box by the folders selects several at once, to archive, move or remove them.',
   'If someone lets you reply, their messages become a conversation, and you can write back. New message writes to another inbox.',
-  'Each message is marked with a padlock (secure) or an atom (quantum-safe), for how it came.',
+  'Every message to your inbox is quantum-safe: encrypted in a way built to hold even against a future quantum computer.',
   'The ⋯ menu can keep your inbox on this device, so unlocking it is quicker, and back up your inbox or remember its passphrase here.',
   'Lock your inbox when you’re done.',
   // A little of the About page's manifesto.
@@ -752,7 +739,6 @@ export const OWNER_HONEST_IP =
 // --- Sending to an inbox --------------------------------------------------------------------
 
 export const TO_LABEL = 'To an anonymous inbox'
-export const TO_LABEL_QS = 'To a quantum-safe anonymous inbox'
 export const TO_CHECK = 'Make sure this link came from their own website, poster or leaflet.'
 /** After TO_CHECK: opens the address check (inbox/check.ts) in a popup. */
 export const TO_CHECK_IT = 'Check it.'
@@ -787,11 +773,9 @@ export const ADDR_CHECK_LEAD = 'Paste its address from their own website, poster
 export const ADDR_CHECK_FIELD = 'The address to compare'
 export const ADDR_CHECK_GO = 'Check'
 export const ADDR_CHECK_SAME = 'It matches: this is the inbox you’re writing to.'
-/** The same inbox by its other address (qs: the address given is the quantum-safe one). */
+/** The same inbox by its older, shorter address, which nothing is sent to any more (qs: the address given is the full one, in a reply). */
 export const ADDR_CHECK_SAME_INBOX = (qs: boolean) =>
-  qs
-    ? 'It’s the same inbox: that’s its quantum-safe address, and you’re writing to its secure one.'
-    : 'It’s the same inbox: that’s its secure address, and you’re writing to its quantum-safe one.'
+  qs ? 'It matches: this is the inbox you’re replying to.' : 'It’s the same inbox: that’s its older, shorter address. The one you’re writing to is the one to use.'
 export const ADDR_CHECK_OTHER = 'It doesn’t match: that’s a different inbox. Make sure your link came from them before you write.'
 export const ADDR_CHECK_BAD = 'That address doesn’t work: it looks damaged or incomplete.'
 export const ADDR_CHECK_COPY = 'Copy'
@@ -809,7 +793,7 @@ export const TO_PLACEHOLDER = 'Write your message…'
  */
 export const TO_SIZE = (filesOn: boolean, qs = false) =>
   qs
-    ? `${filesOn ? 'Up to about 200 words fit in one message.' : 'Room for about 200 words.'} To a quantum-safe inbox, an anonymous or first message takes a bit longer.`
+    ? `${filesOn ? 'Up to about 200 words fit in one message.' : 'Room for about 200 words.'} An anonymous or first message takes a bit longer to send.`
     : filesOn
       ? 'A message of up to about 300 words travels as a single piece, the hardest kind to trace.'
       : 'Room for about 300 words. A message this size travels as a single piece, the hardest kind to trace.'
@@ -838,7 +822,7 @@ export const TO_MAKE_LINK = 'Make a link instead'
 export const TO_HONEST_IP =
   'The mixnet gateways can see you using them, but never what you write. A VPN can add an extra layer of privacy.'
 /** After TO_HONEST_IP, for a message that goes as two pieces to a quantum-safe address. */
-export const TO_HONEST_QS = 'Not many people send quantum-safe messages yet, so the way yours is sent could stand out.'
+export const TO_HONEST_QS = 'Not many people on the xx network send messages this way yet, so the way yours is sent could stand out.'
 export const TO_HONEST_TIMING =
   `If someone you’re writing about controls your device or network, like an employer, they could see when you used ${SITE_NAME}. Use a device and connection they don’t control.`
 /** Only with INBOX_FILES on, once something needs an upload. */
@@ -846,6 +830,15 @@ export const TO_UPLOAD_HONEST =
   'Files and longer messages go as many pieces. Someone running part of the xx network could sometimes match them to this inbox and to your internet address, though never see what’s inside. A VPN keeps your address from them; a short message on its own is the most discreet way to write.'
 export const TO_BAD_ADDRESS_TITLE = 'This inbox address doesn’t work'
 export const TO_BAD_ADDRESS = 'It looks damaged or incomplete. Ask whoever shared it for the link again.'
+/**
+ * An inbox's older, shorter address (its compact one), which X25519 alone protected: nothing is
+ * sent to one any more, and the composer says so before anything connects.
+ */
+export const OLD_ADDRESS_TITLE = 'This is an older kind of inbox link'
+/** In place of Send's hint, replying to someone who gave reply keys with "Let them reply" switched off. */
+export const OLD_ADDRESS_INCLUDE = 'Switch on “Let them reply” to answer them: a reply can only go with your inbox included.'
+export const OLD_ADDRESS =
+  'It can’t be written to any more. Every inbox now has a longer link, whose messages are quantum-safe. Ask whoever shared this one for their inbox’s new link or QR code.'
 
 // Owners write to another inbox from their own: New message, beside the folders.
 /** Opens a step to pick the inbox: a conversation already under way opens; otherwise the usual composer, addressed. */
@@ -962,14 +955,11 @@ export const COMPARE_SENDER: [string, string, string][] = [
   ['What you need', 'A phone number or an account', 'Nothing'],
   ['What they see', 'Your number or name, often your photo', 'Only what you write'],
   ['In the middle', 'A company can see who you contact, and when', 'No company in the middle: the mixnet is designed to make it hard to tell who wrote to whom'],
-  ['Your message', 'Encrypted end to end in the best ones', 'Encrypted end to end: sealed in your browser, opened only in the owner’s'],
+  ['Your message', 'Encrypted end to end in the best ones', 'Encrypted end to end with quantum-safe cryptography: sealed in your browser, opened only in the owner’s'],
   ['Replies', 'They can reply', 'They can reply, if you have an inbox and let them'],
   ['On your device', 'Your chats, until you delete them', `Nothing kept by ${SITE_NAME}, but your browser’s history keeps the inbox’s link unless you use a private window`],
 ]
 /** The same, for a message that goes quantum-safe (to a quantum-safe address, or sealed with reply keys). */
-export const COMPARE_SENDER_QS: [string, string, string][] = COMPARE_SENDER.map(([what, them, us]) =>
-  what === 'Your message' ? [what, them, 'Encrypted end to end with quantum-safe cryptography: sealed in your browser, opened only in the owner’s'] : [what, them, us],
-)
 
 // --- A web link in a message (ui/linkWarn.ts) -----------------------------------------------
 // A tap on a link someone put in a message (in an inbox, or in a message that came by link)

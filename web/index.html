@@ -85,21 +85,14 @@
             </div>
           </div>
           <div class="ib-share" id="ib-share-box" hidden>
-            <!-- Its two addresses as tabs, only here and on the ready screen: it opens on the one shared last -->
-            <div class="addr-tabs-row">
-              <div class="addr-tabs ib-tabs" id="ib-tabs" role="tablist" data-copy-label="TABS_LABEL">
-                <button class="addr-tab" id="ib-tab-secure" type="button" role="tab" aria-selected="true" aria-controls="ib-share-panel" data-qs="false"><span class="addr-tab-name" data-copy="TAB_SECURE"></span></button>
-                <button class="addr-tab" id="ib-tab-qs" type="button" role="tab" aria-selected="false" aria-controls="ib-share-panel" data-qs="true" tabindex="-1"><span class="addr-tab-name" data-copy="TAB_QS"></span></button>
-              </div>
-              <button class="icon-btn small addr-what" id="ib-tabs-what" type="button" data-qs-why="inbox" data-copy-label="TABS_WHAT"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v5.5M12 7.6v.2" /></svg></button>
-            </div>
-            <div class="addr-panel" id="ib-share-panel" role="tabpanel" aria-labelledby="ib-tab-secure">
+            <div class="addr-panel" id="ib-share-panel">
               <div class="linkbox">
                 <input id="ib-link" readonly aria-label="Your inbox's address" spellcheck="false" />
                 <button class="btn grad-btn" id="ib-copy" type="button">Copy</button>
               </div>
               <div class="qr" id="ib-qr" role="img" aria-label="QR code of your inbox's address"></div>
               <button class="btn small center" id="ib-save-qr" type="button" data-copy="READY_SAVE_QR"></button>
+              <p class="qs-what"><button class="soft-link" type="button" aria-haspopup="dialog" data-qs-why="inbox" data-copy="QS_WHAT"></button></p>
             </div>
           </div>
           <div class="confirm" id="ib-lock-ask" hidden>
@@ -239,6 +232,8 @@
               <p class="ib-status" id="ib-status" tabindex="-1"></p>
               <button class="btn mini" id="ib-retry" type="button" data-copy="OWNER_RETRY" hidden></button>
             </div>
+            <!-- Messages to the inbox's older address that came too late to be opened -->
+            <p class="note" id="ib-old-dropped" role="status" hidden></p>
             <div class="keep-offer" id="ib-keep-offer" hidden>
               <p><span data-copy="KEEP_OFFER"></span> <a href="/about/#inbox-keep" target="_blank" rel="noopener" data-copy="OPEN_KEEP_MORE"></a></p>
               <span class="stall-buttons">
@@ -262,7 +257,7 @@
                   </span>
                   <button class="btn" id="ib-new-go" type="button" data-copy="SEND_TO_GO"></button>
                 </div>
-                <!-- Which kind of inbox the box holds, once it holds one: its marker and name -->
+                <!-- Said when the box holds an inbox's older address, which can't be written to -->
                 <p class="new-kind" id="ib-new-kind" role="status" hidden></p>
                 <datalist id="ib-new-names"></datalist>
                 <p class="note pw-error" id="ib-new-error" role="alert" hidden></p>
@@ -458,7 +453,7 @@
                 <button class="btn grad-btn chat-send" id="ib-c-send" type="submit" data-copy="CHAT_SEND"></button>
               </div>
               <p class="chat-room" id="ib-c-room" hidden></p>
-              <p class="chat-room" id="ib-c-not-qs" data-copy="CHAT_NOT_QS" hidden></p>
+              <p class="chat-room" id="ib-c-old" data-copy="OLD_CHAT" hidden></p>
               <p class="chat-as"><span id="ib-c-as"></span> <button class="expander" id="ib-c-as-go" type="button" aria-expanded="false" aria-controls="ib-c-as-box"></button></p>
               <div class="ib-form" id="ib-c-as-box" hidden>
                 <label class="opts-label" for="ib-c-as-field" data-copy="INCLUDE_NAME_LABEL"></label>
@@ -515,7 +510,7 @@
             <div class="to-inbox" id="to-inbox" hidden>
               <div class="to-head">
                 <span class="ib-badge small" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 13.5 6 6.6A2 2 0 0 1 7.9 5.3h8.2A2 2 0 0 1 18 6.6l2.5 6.9" /><path d="M3.5 13.5V18a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-4.5H16l-1.5 2.3h-5L8 13.5z" /></svg></span>
-                <span class="ib-meta"><span class="to-kind"><span class="opts-label" id="to-label" data-copy="TO_LABEL"></span><span class="to-mark" id="to-mark"></span><button class="to-what" id="to-qs" type="button" data-qs-why="sender" data-copy-label="QS_WHAT" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v5.5M12 7.6v.2" /></svg></button></span><strong class="inbox-name" id="to-name" hidden></strong></span>
+                <span class="ib-meta"><span class="to-kind"><span class="opts-label" id="to-label" data-copy="TO_LABEL"></span><button class="to-what" id="to-qs" type="button" data-qs-why="sender" data-copy-label="QS_WHAT"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v5.5M12 7.6v.2" /></svg></button></span><strong class="inbox-name" id="to-name" hidden></strong></span>
               </div>
               <!-- "Check it." opens the address check (inbox/check.ts), beside the line it's about -->
               <p class="note to-check" id="to-check"><span id="to-check-text" data-copy="TO_CHECK"></span><span id="to-check-it"> <button class="soft-link" id="to-check-go" type="button" aria-haspopup="dialog" data-copy="TO_CHECK_IT"></button></span></p>
@@ -631,7 +626,7 @@
                 <summary data-copy="MORE_ABOUT"></summary>
                 <p class="note" data-copy="TO_THEIRS"></p>
                 <p class="note" data-copy="TO_HONEST_IP"></p>
-                <!-- A message that goes as two pieces to a quantum-safe address -->
+                <!-- A message that goes as two pieces: any but a reply sealed with reply keys -->
                 <p class="note" id="to-honest-qs" data-copy="TO_HONEST_QS" hidden></p>
                 <!-- The comparison, and why messages only (with files off, as on slynk.me) -->
                 <p class="note step-links"><button class="soft-link" id="to-compare" type="button" aria-haspopup="dialog" data-copy="PURPOSE_COMPARE"></button><span id="to-only" hidden> · <a data-copy="MESSAGES_ONLY_WHY" target="_blank" rel="noopener"></a></span></p>
@@ -779,17 +774,9 @@
               <details class="link-opts ready-share" id="ni-show">
                 <summary><span data-copy="READY_SHOW"></span></summary>
                 <div class="link-opts-body">
-                  <!-- Its two addresses, secure and quantum-safe, as tabs: the one left selected is where its Share opens -->
-                  <div class="addr-tabs-row">
-                    <div class="addr-tabs" id="ni-tabs" role="tablist" data-copy-label="TABS_LABEL">
-                      <button class="addr-tab" id="ni-tab-secure" type="button" role="tab" aria-selected="true" aria-controls="ni-share" data-qs="false"><span class="addr-tab-name" data-copy="TAB_SECURE"></span></button>
-                      <button class="addr-tab" id="ni-tab-qs" type="button" role="tab" aria-selected="false" aria-controls="ni-share" data-qs="true" tabindex="-1"><span class="addr-tab-name" data-copy="TAB_QS"></span></button>
-                    </div>
-                    <button class="icon-btn small addr-what" id="ni-tabs-what" type="button" data-qs-why="inbox" data-copy-label="TABS_WHAT"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v5.5M12 7.6v.2" /></svg></button>
-                  </div>
-                  <div class="addr-panel" id="ni-share" role="tabpanel" aria-labelledby="ni-tab-secure">
-                    <p class="muted" id="ni-share-lead"></p>
-                    <p class="qs-what" id="ni-qs-what" hidden><button class="soft-link" type="button" aria-haspopup="dialog" data-qs-why="ready" data-copy="QS_WHAT"></button></p>
+                  <div class="addr-panel" id="ni-share">
+                    <p class="muted" data-copy="READY_SHARE"></p>
+                    <p class="qs-what"><button class="soft-link" type="button" aria-haspopup="dialog" data-qs-why="ready" data-copy="QS_WHAT"></button></p>
                     <div class="linkbox">
                       <input id="ni-link" readonly aria-label="Your inbox's address" spellcheck="false" />
                       <button class="btn grad-btn" id="ni-copy-link" type="button">Copy</button>
@@ -1470,7 +1457,7 @@
       </div>
     </dialog>
 
-    <!-- What a quantum-safe inbox is, from the ready screen, the (i) beside the two addresses' tabs, a marker's note and a sender's card (inbox/qsWhy.ts, texts from inbox/inboxCopy.ts) -->
+    <!-- What a quantum-safe inbox is, from the ready screen, Share, a marker's note and a sender's card (inbox/qsWhy.ts, texts from inbox/inboxCopy.ts) -->
     <dialog id="qs-why" class="sheet" aria-labelledby="qs-why-title">
       <div class="sheet-inner">
         <div class="sheet-head">

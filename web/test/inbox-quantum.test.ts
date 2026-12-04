@@ -34,7 +34,7 @@ import { INBOX, Mailbox, hex, inboxKey } from '../src/inbox/mailbox.ts'
 import { fill, fits, pack } from '../src/inbox/pack.ts'
 import { readQr } from '../src/inbox/scanRead.ts'
 import { toBase64url } from '../src/linkv2.ts'
-import { INBOX_FACTS, INBOX_FACTS_QS } from '../src/ui/facts.ts'
+import { INBOX_FACTS_QS, INBOX_FACTS_REPLY } from '../src/ui/facts.ts'
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8')
 
@@ -124,7 +124,7 @@ describe('an inbox’s two addresses', () => {
     assert.match(owner, /openScan\(\(address\) => writeTo\(address\)\)/)
     // A reply the core refuses for its address leaves the conversation, its text back in the box.
     assert.match(owner, /if \(errorCode\(e\) === 'address'\) refusedAddress\(x\)/)
-    assert.match(owner, /function refusedAddress\(x: SentItem\) \{\n    box\.removeSent\(x\.id, false\)/)
+    assert.match(owner, /function refusedAddress\(x: SentItem, why = copy\.TO_BAD_ADDRESS_TITLE\) \{\n    box\.removeSent\(x\.id, false\)/)
   })
 
   test('a forged quantum-safe address that was refused never stays what a conversation is written to', () => {
@@ -402,11 +402,10 @@ describe('one list in the mailbox, each message marked', () => {
     )
   })
 
-  test('kept on the device: the marks, the address shared last, and addresses of either kind', () => {
+  test('kept on the device: the marks, and addresses of either kind', () => {
     const box = new Mailbox()
-    box.sharesQs = true
     box.add(found('to the quantum-safe address', true), false)
-    box.add(found('to the secure address', false), false)
+    box.add(found('to the older address', false), false)
     const a = address4(7)
     box.saveContact(a, 'Advice line')
     box.addSent(a, new TextEncoder().encode('to their quantum-safe address'), '')
@@ -414,20 +413,17 @@ describe('one list in the mailbox, each message marked', () => {
     assert.ok(sent.kind === 'out' && box.sentDone(sent.sent.id, Date.now()))
     box.addMine(a, new TextEncoder().encode('one-way'), Date.now())
     const kept = JSON.parse(JSON.stringify(box.toKept()))
-    // The same field quantum-safe inboxes first kept the main address in: records kept then open as they are.
-    assert.equal(kept.prefer, 'qs')
     assert.ok(!JSON.stringify(kept).includes('resent'))
     const back = Mailbox.fromKept(kept, false)
-    assert.equal(back.sharesQs, true)
     assert.equal(back.rows(INBOX).filter((r) => (r.kind === 'message' ? r.item.qs : r.qs)).length, 3, 'the quantum-safe message, the one-way one and the conversation')
     assert.ok(isQuantumSafe(back.contactFor(compactAddress(a))!.address))
     assert.equal(back.thread(compactAddress(a)).length, 1)
-    // Shared last the secure one: nothing extra is kept.
-    assert.ok(!('prefer' in new Mailbox().toKept()))
+    // An inbox has one address to share: nothing says which, and a record that did opens as it is.
+    assert.ok(!('prefer' in kept) && !('sharesQs' in box))
+    assert.equal(Mailbox.fromKept({ ...kept, prefer: 'qs' }, false).all().length, back.all().length)
     // A record from before quantum-safe inboxes: its "May be a copy" flag is no longer read.
-    const old = { ...kept, prefer: undefined, items: kept.items.map((i: Record<string, unknown>) => ({ ...i, resent: true, qs: undefined })) }
+    const old = { ...kept, items: kept.items.map((i: Record<string, unknown>) => ({ ...i, resent: true, qs: undefined })) }
     const fromOld = Mailbox.fromKept(old, false)
-    assert.equal(fromOld.sharesQs, false)
     assert.ok(fromOld.all().every((i) => !('resent' in i) && (!i.qs || !!i.mine)))
   })
 })
@@ -437,59 +433,76 @@ describe('the screens', () => {
   const owner = read('../src/inbox/owner.ts')
   const create = read('../src/inbox/create.ts')
 
-  test('the two addresses are tabs only where one is shared: the ready screen and Share, each with the explainer’s (i)', () => {
-    assert.equal(html.match(/role="tablist"/g)?.length, 2)
-    assert.match(html, /<div class="addr-tabs-row">\s*<div class="addr-tabs" id="ni-tabs" role="tablist" data-copy-label="TABS_LABEL">\s*<button class="addr-tab" id="ni-tab-secure" type="button" role="tab" aria-selected="true"[^>]*>[\s\S]*?<\/div>\s*<button class="icon-btn small addr-what" id="ni-tabs-what" type="button" data-qs-why="inbox" data-copy-label="TABS_WHAT">/)
-    // Share's: inside its box, before the link and the QR code, with the (i).
-    const share = html.slice(html.indexOf('<div class="ib-share" id="ib-share-box" hidden>'), html.indexOf('id="ib-save-qr"'))
-    assert.match(share, /<div class="addr-tabs ib-tabs" id="ib-tabs" role="tablist" data-copy-label="TABS_LABEL">\s*<button class="addr-tab" id="ib-tab-secure"[^>]*data-qs="false">[\s\S]*<button class="addr-tab" id="ib-tab-qs"[^>]*data-qs="true"/)
-    assert.match(share, /id="ib-tabs-what" type="button" data-qs-why="inbox" data-copy-label="TABS_WHAT"/)
-    assert.ok(share.indexOf('ib-tabs') < share.indexOf('id="ib-link"'))
-    // Inside it: nothing closes before the tabs.
-    assert.ok(!share.slice(0, share.indexOf('id="ib-tabs"')).includes('</div>'))
-    // Nothing in the list chooses by address: no tabs, no main address to make, no news of another tab.
-    for (const gone of ['qsTab', 'renderTabs', 'showTab', 'makeMain', 'TAB_MAKE_MAIN', 'NEW_IN_TAB', 'TAB_UNREAD', 'receivedIn', 'threadTab']) assert.ok(!owner.includes(gone), gone)
-    for (const gone of ['TAB_MAKE_MAIN', 'TAB_MADE_MAIN', 'NEW_IN_TAB', 'TAB_UNREAD']) assert.equal((copy as Record<string, unknown>)[gone], undefined, gone)
+  test('one address, with no tabs: the ready screen and Share give the quantum-safe one, each with the explainer’s link', () => {
+    const css = read('../src/style.css')
+    for (const gone of ['role="tablist"', 'role="tab"', 'addr-tab', 'ni-tabs', 'ib-tabs', 'TABS_', 'TAB_SECURE', 'TAB_QS']) assert.ok(!html.includes(gone), gone)
+    assert.ok(!css.includes('addr-tab'))
+    for (const gone of ['wireTabs', 'selectTab']) assert.ok(!(owner + create + read('../src/inbox/dom.ts')).includes(gone), gone)
+    for (const gone of ['TAB_SECURE', 'TAB_QS', 'TABS_LABEL', 'TABS_WHAT', 'TABS_TITLE', 'TABS_WHY', 'READY_SHARE_QS']) assert.equal((copy as Record<string, unknown>)[gone], undefined, gone)
+    // The ready screen: the address4 the core made, its code drawn dense.
+    assert.match(create, /const address = picked\.address4\n {4}\$<HTMLInputElement>\('ni-link'\)\.value = inboxLink\(LINK_ORIGIN, address\)/)
+    assert.match(create, /copy\.READY_QR_FILE\)/)
+    assert.ok(!/picked!?\.address\b/.test(create), 'never the compact address')
+    assert.match(html, /<p class="muted" data-copy="READY_SHARE"><\/p>\s*<p class="qs-what"><button class="soft-link" type="button" aria-haspopup="dialog" data-qs-why="ready" data-copy="QS_WHAT"><\/button><\/p>/)
+    assert.match(copy.READY_SHARE, /The link is long and its QR code detailed: print the code large, and scan it from close up\./)
+    // Share's: inside its box, with the same link to the explainer.
+    assert.match(owner, /const sharedAddress = \(\) => info\?\.address4\n/)
+    const share = html.slice(html.indexOf('<div class="ib-share" id="ib-share-box" hidden>'), html.indexOf('id="ib-lock-ask"'))
+    assert.match(share, /data-qs-why="inbox" data-copy="QS_WHAT"/)
+    // Nothing in the list chooses by address either.
+    for (const gone of ['qsTab', 'renderTabs', 'showTab', 'makeMain', 'TAB_MAKE_MAIN', 'NEW_IN_TAB', 'TAB_UNREAD', 'receivedIn', 'threadTab', 'sharesQs', 'opts.qs']) assert.ok(!owner.includes(gone), gone)
     assert.match(owner, /const items = box\.rows\(folder\)\n/)
     assert.match(owner, /const counts = box\.counts\(\)\n/)
     assert.match(owner, /const count = box\.received \+ box\.overflow\n/)
-    // Each tab with its marker, so the markers in the list are known on sight.
-    assert.match(owner, /for \(const tab of \$\('ib-tabs'\)\.querySelectorAll<HTMLElement>\('\[role="tab"\]'\)\) tab\.prepend\(markIcon\(tab\.dataset\.qs === 'true'\)\)/)
-    assert.match(create, /for \(const tab of \$\('ni-tabs'\)\.querySelectorAll<HTMLElement>\('\[role="tab"\]'\)\) tab\.prepend\(markIcon\(tab\.dataset\.qs === 'true'\)\)/)
-    // One name each, on every screen: "Secure" and "Quantum-safe", without "inbox" (it's one inbox).
-    for (const name of ['TAB_SECURE', 'TAB_QS']) assert.equal(html.match(new RegExp(`<span class="addr-tab-name" data-copy="${name}"></span></button>`, 'g'))?.length, 2, name)
-    assert.ok(!/tab-long|tab-short|_SHORT"/.test(html + read('../src/style.css')))
   })
 
-  test('Share opens on the address shared last: at first the one chosen as it was made, then the tab last picked, kept with the inbox', () => {
-    assert.match(owner, /const sharedAddress = \(\) => \(info \? \(box\.sharesQs \? info\.address4 : info\.address\) : undefined\)/)
-    assert.match(owner, /wireTabs\(\$\('ib-tabs'\), \(tab\) => \{\n {4}const qs = tab\.dataset\.qs === 'true'\n {4}if \(qs === box\.sharesQs\) return\n {4}box\.sharesQs = qs\n {4}changed\(\)\n {4}renderShareTabs\(\)\n {4}void fillShare\(\)/)
-    assert.match(owner, /renderShareTabs\(\)\n {4}await fillShare\(\)/)
-    // The ready screen's tab left selected seeds it.
-    assert.match(create, /if \(words\) deps\.openInbox\(words, name, remember, password, qs\)/)
-    assert.match(read('../src/main.ts'), /\.open\(words, \{ label, keep: remember, remember, password, qs \}\)/)
-    assert.match(owner, /if \(opts\.qs !== undefined && box\.sharesQs !== opts\.qs\) \{\n {6}box\.sharesQs = opts\.qs\n {6}changed\(\)\n {4}\}/)
+  test('nothing goes sealed the older way: the page refuses an older address before anything connects, as the core does', () => {
+    const main = read('../src/main.ts')
+    // A link or code to an inbox's older address: said at once, with nothing joined.
+    const to = main.slice(main.indexOf('async function addressTo(address: Uint8Array) {'), main.indexOf('async function addressTo(address: Uint8Array) {') + 700)
+    assert.match(to, /^async function addressTo\(address: Uint8Array\) \{\n {2}if \(!isQuantumSafe\(address\) && !\(owner\?\.isOpen\(\) && owner\.hasReplyKeys\(address\)\)\) \{/)
+    assert.match(to, /fail\(inboxCopy\.OLD_ADDRESS_TITLE, inboxCopy\.OLD_ADDRESS\)\n {4}return\n {2}\}/)
+    // An owner replying from the composer to someone whose keys they hold: only with their inbox included.
+    assert.match(main, /const oldWay = \(\) => !!addressed && !isQuantumSafe\(addressed\.address\) && !replyWithKeys\(\)/)
+    assert.match(main, /if \(oldWay\(\)\) return inboxCopy\.OLD_ADDRESS_INCLUDE/)
+    // The owner's own replies: never to an older address without keys, and the core's refusal is read.
+    assert.match(owner, /if \(!keys && !isQuantumSafe\(x\.address\)\) \{\n {8}going = undefined\n {8}refusedAddress\(x, copy\.OLD_ADDRESS_TITLE\)/)
+    assert.match(owner, /else if \(errorCode\(e\) === 'old-address'\) refusedAddress\(x, copy\.OLD_ADDRESS_TITLE\)/)
+    const bridge = read('../../core/cmd/wasm/inbox.go')
+    assert.match(bridge, /"old-address"/)
+    assert.equal(bridge.match(/transfer\.CheckSendable\(to, reply\)/g)?.length, 2)
+    assert.match(copy.OLD_ADDRESS, /^It can’t be written to any more\./)
   })
 
-  test('a reply that can only go to a secure address says so in the chat; letting a quantum-safe inbox reply needs no warning', () => {
-    assert.match(html, /<p class="chat-room" id="ib-c-not-qs" data-copy="CHAT_NOT_QS" hidden><\/p>/)
-    // Only in a conversation marked quantum-safe, with neither their quantum-safe address nor reply keys from them: one from before reply keys.
-    assert.match(owner, /\$\('ib-c-not-qs'\)\.hidden = !\(chatWith && box\.threadQs\(chatWith\) && !isQuantumSafe\(chatWith\) && !box\.hasReplyKeys\(chatWith\)\)/)
-    assert.match(copy.CHAT_NOT_QS, /not quantum-safe/)
-    // Their replies come quantum-safe now, sealed with this inbox's reply keys.
+  test('messages that came to the older address too late are counted for the owner', () => {
+    assert.match(html, /<p class="note" id="ib-old-dropped" role="status" hidden><\/p>/)
+    assert.match(owner, /const dropped = \(!failed && lookback\?\.oldDropped\) \|\| 0\n {4}\$\('ib-old-dropped'\)\.hidden = !dropped/)
+    assert.match(read('../../core/cmd/wasm/inbox.go'), /"oldDropped":\s+l\.Classical/)
+    assert.match(copy.OLD_DROPPED(1), /^A message sent to your inbox’s older address wasn’t opened: it no longer works\./)
+    assert.match(copy.OLD_DROPPED(2), /^2 messages sent to your inbox’s older address weren’t opened/)
+  })
+
+  test('a conversation with someone who wrote to the older address is to read: a line says how to carry on', () => {
+    assert.match(html, /<p class="chat-room" id="ib-c-old" data-copy="OLD_CHAT" hidden><\/p>/)
+    // With neither their quantum-safe address nor reply keys from them.
+    assert.match(owner, /const canReply = \(address: Uint8Array\) => isQuantumSafe\(address\) \|\| box\.hasReplyKeys\(address\)/)
+    assert.match(owner, /const old = !!chatWith && !canReply\(chatWith\)\n {4}\$\('ib-c-old'\)\.hidden = !old/)
+    assert.match(owner, /chatText\.disabled = old\n/)
+    assert.match(copy.OLD_CHAT, /To carry on, they need to write to your inbox link \(Share, at the top\)\./)
+    assert.equal((copy as Record<string, unknown>).CHAT_NOT_QS, undefined)
     assert.ok(!html.includes('include-not-qs') && !read('../src/main.ts').includes('include-not-qs'))
     assert.equal((copy as Record<string, unknown>).INCLUDE_NOT_QS, undefined)
   })
 
-  test('one explainer, from the ready screen, the (i) beside the tabs, a marker’s note and a sender’s card', () => {
+  test('one explainer, from the ready screen, Share, a marker’s note and a sender’s card', () => {
     assert.match(html, /<dialog id="qs-why" class="sheet" aria-labelledby="qs-why-title">/)
-    assert.deepEqual(html.match(/data-qs-why="(ready|inbox|sender)"/g), ['data-qs-why="inbox"', 'data-qs-why="sender"', 'data-qs-why="inbox"', 'data-qs-why="ready"'])
+    assert.deepEqual(html.match(/data-qs-why="(ready|inbox|sender)"/g), ['data-qs-why="inbox"', 'data-qs-why="sender"', 'data-qs-why="ready"'])
     assert.match(html, /<a href="\/about\/#inbox-quantum" target="_blank" rel="noopener" data-copy="COMPARE_MORE"><\/a>/)
     assert.match(read('../about/index.html'), /<details id="inbox-quantum">\s*<summary>What’s a quantum-safe inbox\?<\/summary>/)
     // From a sender's card, a short one: what it is, and (2026-10-19) that a
     // first or anonymous message is slower for a little privacy; the honest line is in the full explainer.
     const sender = read('../src/inbox/qsWhy.ts')
-    assert.match(sender, /parts\.push\(\.\.\.\(from === 'sender' \? copy\.QS_SHORT : copy\.QS_WHY\)\.map\(p\)\)/)
+    assert.match(sender, /replaceChildren\(\.\.\.\(from === 'sender' \? copy\.QS_SHORT : copy\.QS_WHY\)\.map\(p\)\)/)
     assert.equal(copy.QS_SHORT.length, 2)
     assert.match(copy.QS_SHORT[0], /quantum computers of the future/)
     assert.equal(copy.QS_SHORT[1], 'Sending can take a little longer when you write to them for the first time, or anonymously: that adds a little more privacy.')
@@ -502,28 +515,24 @@ describe('the screens', () => {
 })
 
 describe('the wording', () => {
-  const all = [...copy.QS_WHY, ...copy.TABS_WHY].join(' ')
+  const all = copy.QS_WHY.join(' ')
 
   test('says why it exists, what it costs, and the honest line, plainly', () => {
     assert.match(all, /quantum computer/)
+    assert.match(all, /or by a weakness found in it/)
     assert.match(all, /even on messages someone copied years before/)
-    assert.match(all, /most extreme circumstances/)
-    assert.match(all, /same passphrase/)
-    assert.match(all, /longer link and a more detailed QR code/)
+    assert.match(all, /That’s why an inbox’s link is long and its QR code detailed\./)
     // The honest line in plain words; the About page says who could see what.
-    assert.match(all, /Not many people send quantum-safe messages yet, so the way they’re sent could stand out/)
+    assert.match(all, /Not many people on the xx network send messages this way yet, so the way they’re sent could stand out/)
     assert.match(all, /intentionally slower to send/)
     assert.match(all, /VPN/)
     assert.ok(!/two pieces/.test(all), 'no mechanics on screen')
-    // Replies in a quantum-safe conversation are quantum-safe too.
-    assert.ok(!/still go to the secure address/.test(all + read('../about/index.html')))
-    // One inbox, two addresses: never two inboxes, and the markers named as they show.
-    assert.match(all, /People can write to either at any time, and every message comes to this one inbox, marked with a padlock \(secure\) or an atom \(quantum-safe\)\. Replies in a quantum-safe conversation are quantum-safe too\./)
-    assert.equal(copy.TABS_TITLE, 'Your inbox’s two addresses')
-    assert.ok(!/two inboxes|tab/i.test([copy.TABS_TITLE, copy.TABS_WHAT, ...copy.TABS_WHY].join(' ')))
-    // Slynk never speaks as "we", on screens or the About page.
+    // One inbox, one address: nothing of a second, or of markers to learn.
+    assert.equal(copy.QS_TITLE, 'A quantum-safe inbox')
+    assert.ok(!/two addresses|two inboxes|secure address|padlock|\btab/i.test([copy.QS_TITLE, copy.QS_WHAT, ...copy.QS_WHY, ...copy.QS_SHORT].join(' ')))
+    // The site never speaks as "we", on screens or the About page.
+    assert.ok(!/\b(we|us|our)\b/i.test(all))
     assert.match(all, /No other app on the xx network is known to have an address like this: one you can share openly/)
-    assert.match(read('../about/index.html').replace(/\s+/g, ' '), /As far as Slynk knows, no other app on the xx network has an address like this: one you can share openly/)
     assert.ok(!/known to offer this/.test(all + read('../about/index.html')))
     assert.ok(!/quantum-proof|unbreakable|guarantee/i.test(all + read('../about/index.html')))
   })
@@ -548,14 +557,10 @@ describe('the wording', () => {
   })
 
   test('the facts while it sends are true for each kind', () => {
-    assert.ok(INBOX_FACTS.some((f) => /single piece/.test(f)))
+    assert.ok(INBOX_FACTS_REPLY.some((f) => /single piece/.test(f)))
+    assert.equal(INBOX_FACTS_REPLY[0], INBOX_FACTS_QS[0])
     assert.ok(!INBOX_FACTS_QS.some((f) => /single piece/.test(f)))
     assert.ok(INBOX_FACTS_QS.some((f) => /two pieces a few seconds apart/.test(f)))
   })
 
-  test('short on the tabs, and no "inbox" on them (one inbox, two addresses)', () => {
-    assert.equal(copy.TAB_SECURE, 'Secure')
-    assert.equal(copy.TAB_QS, 'Quantum-safe')
-    for (const gone of ['TAB_SECURE_SHORT', 'TAB_QS_SHORT']) assert.equal((copy as Record<string, unknown>)[gone], undefined, gone)
-  })
 })
