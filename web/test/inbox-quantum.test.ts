@@ -552,6 +552,7 @@ describe('the wording', () => {
     assert.match(about, /in the 28 days after it, are still opened, and marked with an open padlock\. Later ones aren’t opened, and the inbox tells its owner how many there were\./)
     // What isn't quantum-safe yet is said.
     assert.match(about, /Two things aren’t quantum-safe yet\./)
+    assert.match(about, /Someone who recorded the network’s traffic could one day work out who wrote to whom if they had a large enough quantum computer, though not what was said\./)
     assert.match(about, /It stays closed as long as either method holds\./)
     assert.ok(!/under its own tab|the tab of its latest/.test(about))
     assert.match(about, /The link is about 1,700 characters/)

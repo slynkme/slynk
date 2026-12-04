@@ -1027,7 +1027,8 @@
                     Two things aren’t quantum-safe yet. The check that an inbox’s link hasn’t been altered, and the proof of
                     which inbox a message came from, use signatures that a large quantum computer could forge: that would
                     let someone pretend, not read messages already sent. And the xx network’s mixing, which hides who wrote
-                    to whom, isn’t built to resist quantum computers.
+                    to whom, agrees its keys the older way. Someone who recorded the network’s traffic could one day work
+                    out who wrote to whom if they had a large enough quantum computer, though not what was said.
                   </p>
                 </details>
                 <p class="source-link" data-source="docs/findings/quantum-safety.md"><a target="_blank" rel="noopener noreferrer">Read the technical write-up</a></p>
