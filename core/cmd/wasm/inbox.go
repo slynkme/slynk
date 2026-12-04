@@ -211,6 +211,7 @@ func inboxOpen(_ js.Value, args []js.Value) any {
 				"finished":   l.Finished,
 				"missing":    l.Missing,
 				"doneFrom":   unixMilliOrZero(l.DoneFrom),
+				"oldDropped": l.Classical,
 			})
 		})
 		sessionKey = key

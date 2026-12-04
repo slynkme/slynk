@@ -1009,6 +1009,10 @@ type Lookback struct {
 	// turn up.
 	Finished bool
 	Missing  int
+	// Classical is how many messages sealed to the inbox's compact address
+	// have been dropped since it was opened (InboxSession.Classical): the
+	// owner may want to share their address again. It can grow after Finished.
+	Classical int
 	// DoneFrom, while the look-back runs: everything delivered from then
 	// until now has been collected (past days are looked through newest
 	// first, and nothing is in flight or failed). Zero when that can't be
@@ -1096,6 +1100,7 @@ func (s *InboxSession) report(status cmix.LookbackReporter, progress func(Lookba
 			left, inFlight, failed := status.LookbackStatus(s.key.Address.mailbox)
 			l := s.look.update(now, left, inFlight, failed)
 			l.DoneFrom = doneFrom(left, inFlight, failed, status.LookbackPendingUntil(s.key.Address.mailbox))
+			l.Classical = s.Classical()
 			if first || l != last {
 				first, last = false, l
 				s.deliver.Lock()
