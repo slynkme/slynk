@@ -662,6 +662,88 @@ func TestLoadWithoutShares(t *testing.T) {
 	}
 }
 
+func TestLoadHow(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "shutdown")
+	now := int64(1_800_000_000)
+	how := func() string {
+		t.Helper()
+		_, _, h, err := LoadHow(path, 10, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return h
+	}
+	if got := how(); got != StartedNoFile {
+		t.Fatalf("no file: %q", got)
+	}
+	save := func() {
+		t.Helper()
+		st := NewStore(10)
+		st.recs[keyOf(id16(rnd(16)))] = record{kind: 'W', mode: ModeOneTime, exp: uint32(now + 3600)}
+		if err := st.Save(path, 0, now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	save()
+	if got := how(); got != StartedWith {
+		t.Fatalf("a whole file: %q", got)
+	}
+	save()
+	raw, _ := os.ReadFile(path)
+	_ = os.WriteFile(path, raw[:len(raw)-5], 0o600)
+	if got := how(); got != StartedBadFile {
+		t.Fatalf("a cut-off file: %q", got)
+	}
+	// An empty store's file, as -init writes, is a clean start too.
+	if err := NewStore(10).Save(path, 0, now); err != nil {
+		t.Fatal(err)
+	}
+	if got := how(); got != StartedWith {
+		t.Fatalf("an empty file: %q", got)
+	}
+}
+
+func TestNote(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "history")
+	at := int64(1_798_149_927) // 2026-12-24 22:05:27 UTC
+	if err := Note(path, at, StartedWith); err != nil {
+		t.Fatal(err)
+	}
+	if err := Note(path, at+60, StoppedSaved); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := os.ReadFile(path)
+	want := "2026-12-24T22:05:27Z " + StartedWith + "\n2026-12-24T22:06:27Z " + StoppedSaved + "\n"
+	if string(got) != want {
+		t.Fatalf("got %q, want %q", got, want)
+	}
+	if fi, _ := os.Stat(path); fi.Mode().Perm() != 0o600 {
+		t.Fatalf("mode %v: only the server's own user may read it", fi.Mode().Perm())
+	}
+
+	// Only the newest lines are kept, and no temporary file is left behind.
+	for i := range 3 * HistoryLines {
+		if err := Note(path, at+int64(i), StartedNoFile); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, _ = os.ReadFile(path)
+	lines := strings.Split(strings.TrimRight(string(got), "\n"), "\n")
+	last := time.Unix(at+int64(3*HistoryLines-1), 0).UTC().Format(time.RFC3339) + " " + StartedNoFile
+	if len(lines) != HistoryLines || lines[len(lines)-1] != last {
+		t.Fatalf("%d lines, the last %q", len(lines), lines[len(lines)-1])
+	}
+	if names, _ := os.ReadDir(dir); len(names) != 1 {
+		t.Fatalf("%d files in the folder, want only the record", len(names))
+	}
+
+	// A folder it can't write to is an error for the caller to ignore.
+	if err := Note(filepath.Join(dir, "missing", "history"), at, StartedWith); err == nil {
+		t.Fatal("a missing folder must be an error")
+	}
+}
+
 func TestRestartedFlag(t *testing.T) {
 	h := newHarness(t, nil)
 	now := h.clock.t.Load()

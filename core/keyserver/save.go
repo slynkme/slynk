@@ -160,26 +160,34 @@ func (st *Store) Save(path string, restartedAt, now int64) error {
 // couldn't be destroyed: don't serve, as a later start could bring its shares
 // back.
 func Load(path string, max int, now int64) (*Store, int64, error) {
+	st, restartedAt, _, err := LoadHow(path, max, now)
+	return st, restartedAt, err
+}
+
+// LoadHow is Load, also saying how the start went, in the start record's
+// words (history.go): StartedWith, StartedNoFile or StartedBadFile.
+func LoadHow(path string, max int, now int64) (*Store, int64, string, error) {
 	st := NewStore(max)
-	restartedAt := now
+	restartedAt, how := now, StartedNoFile
 	f, err := os.Open(path)
 	switch {
 	case errors.Is(err, os.ErrNotExist):
 		// no file: shares from before, if any, are lost
 	case err != nil:
-		return nil, 0, err
+		return nil, 0, "", err
 	default:
+		how = StartedBadFile
 		if at, ok := st.restore(f, now); ok {
-			restartedAt = at
+			restartedAt, how = at, StartedWith
 		}
 		_ = f.Close()
 	}
 	for _, p := range []string{path, path + ".tmp"} {
 		if err := wipe(p); err != nil {
-			return nil, 0, fmt.Errorf("can't destroy %s: %w", filepath.Base(p), err)
+			return nil, 0, "", fmt.Errorf("can't destroy %s: %w", filepath.Base(p), err)
 		}
 	}
-	return st, restartedAt, nil
+	return st, restartedAt, how, nil
 }
 
 // restore fills an empty store from a shutdown file, if it's whole: its

@@ -142,6 +142,9 @@ control panel). As root, in the provider's web console or with the password it g
   against the usual, and warnings for a busy hour, refused links, or a store nearly full.
 - **Updating the program:** build and copy as above, and run `install.sh` again (the
   restart saves and restores the halves).
+- **The start record:** `cat /var/lib/keyserver/history`: a line for each start and each
+  clean stop (the time, and whether it had its saved halves; nothing about requests or
+  links). It's on disk, so it's still there after a restart has emptied the logs.
 - **A flood of new links:** raise the puzzle's difficulty, `-pow-bits` in
   `/etc/systemd/system/keyserver.service` (each 1 more doubles the work, for everyone),
   then `systemctl daemon-reload && systemctl restart keyserver`. Open pages follow it from

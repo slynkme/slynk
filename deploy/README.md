@@ -27,7 +27,7 @@ Setting one up from scratch, as slynk.me's is: `deploy/keyserver/README.md`.
   | `/usr/local/bin/keyserver` | the program |
   | `/etc/systemd/system/keyserver.service` | its service settings (`deploy/keyserver/keyserver.service`) |
   | `/etc/keyserver/tls/` | copies of its certificate, readable by the service |
-  | `/var/lib/keyserver/` | `acme/` for certbot's challenges, and `shutdown`, which exists only between a clean stop and the next start |
+  | `/var/lib/keyserver/` | `acme/` for certbot's challenges; `shutdown`, which exists only between a clean stop and the next start; and `history`, the start record |
   | `/run/keyserver/status` | the hourly line (in memory) |
 
 - **Restarts lose nothing.** `systemctl restart keyserver`, a reboot, or an automatic
@@ -37,6 +37,12 @@ Setting one up from scratch, as slynk.me's is: `deploy/keyserver/README.md`.
   that moment. For the next three weeks every answer then says so (`"r":1`), and someone
   opening a link that was lost is told it may have been lost in a restart, rather than
   that someone else opened it. `systemctl reload keyserver` only re-reads the certificate.
+- **The start record:** `cat /var/lib/keyserver/history` shows one line for each start and
+  each clean stop, the newest 64: the time, and whether the program had its saved halves.
+  The server's own logs are in memory and a restart empties them, so this is what dates
+  a start "WITHOUT shares" afterwards. One with no "stopped" line before it was a crash
+  or a power cut; one after a "stopped" line means the saved file was lost or damaged.
+  It holds nothing about requests or links.
 - **The hourly line:** `cat /run/keyserver/status` on the key server shows a line starting
   `keyserver:`, with warnings for a busy hour, refused links, or the store nearly full (the
   room is 2 million links, `-max-records`). Right after a start, it says whether the server

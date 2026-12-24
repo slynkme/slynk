@@ -22,7 +22,9 @@
 // everything in memory; until there is one (at install), HTTPS handshakes
 // fail and only certbot's challenges are served. It logs nothing about
 // requests, only start-up problems, to standard error, and a crash prints no
-// stack trace (it could hold request bytes).
+// stack trace (it could hold request bytes). Each start and clean stop adds a
+// line to "history" in the state folder: the time, and whether it had its
+// saved shares (keyserver/history.go).
 package main
 
 import (
@@ -62,7 +64,7 @@ func main() {
 	cert := flag.String("cert", "/etc/keyserver/tls/fullchain.pem", "certificate chain (PEM)")
 	key := flag.String("key", "/etc/keyserver/tls/privkey.pem", "its private key (PEM)")
 	acme := flag.String("acme-dir", "/var/lib/keyserver/acme", "certbot's webroot")
-	state := flag.String("state-dir", "/var/lib/keyserver", "where the shutdown file goes")
+	state := flag.String("state-dir", "/var/lib/keyserver", "where the shutdown file and the start record go")
 	status := flag.String("status", "/run/keyserver/status", `the hourly line ("" for none)`)
 	initOnly := flag.Bool("init", false, "write an empty shutdown file, so the first start counts as clean, then exit")
 	maxRecords := flag.Int("max-records", 2_000_000, `records kept at most (about 200 bytes each in memory: 2 million fit a 1 GB server); new links are refused "full" beyond`)
@@ -115,10 +117,14 @@ func main() {
 		}
 	}
 
-	store, restartedAt, err := keyserver.Load(savePath, *maxRecords, time.Now().Unix())
+	store, restartedAt, how, err := keyserver.LoadHow(savePath, *maxRecords, time.Now().Unix())
 	if err != nil {
 		fail(err)
 	}
+	// The start record (keyserver/history.go). Best effort: a record that
+	// can't be written must never keep the server from starting or stopping.
+	history := filepath.Join(*state, "history")
+	_ = keyserver.Note(history, time.Now().Unix(), how)
 	ks := keyserver.NewServer(cfg, store, restartedAt)
 	// From here on, every way out saves the shares first.
 	var servers []*http.Server
@@ -134,6 +140,7 @@ func main() {
 		if err := store.Save(savePath, ks.RestartedAt(), time.Now().Unix()); err != nil {
 			fail(fmt.Errorf("couldn't save the shares: %w", err))
 		}
+		_ = keyserver.Note(history, time.Now().Unix(), keyserver.StoppedSaved)
 		os.Exit(code)
 	}
 
