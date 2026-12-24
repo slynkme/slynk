@@ -83,8 +83,8 @@ host's logs can't show which features someone used. Each keeps its own licence.
   (Apache-2.0) draws PDFs' pages for "Show photo, media and document previews", in
   the page and its worker. Only its code and worker are used: none of its fonts,
   character maps, colour profiles or WebAssembly files.
-- **Vite** 8.3.4 (MIT, VoidZero Inc. and Vite contributors) and **Rolldown**
-  1.2.13 (MIT; its runtime helpers follow esbuild's, MIT, Evan Wallace) build
+- **Vite** 8.3.8 (MIT, VoidZero Inc. and Vite contributors) and **Rolldown**
+  1.2.19 (MIT; its runtime helpers follow esbuild's, MIT, Evan Wallace) build
   the site, and leave a few small helpers in the page and its workers.
 
 ## Go code in the WebAssembly
