@@ -25,14 +25,14 @@ jobs:
       # 24 the runner already has, which can lag behind security fixes.
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          node-version: 24.22.1
+          node-version: 24.24.0
           cache: npm
           cache-dependency-path: web/package-lock.json
 
       # Must match the Go version used locally: wasm_exec.js ships with Go.
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
-          go-version: 1.27.2
+          go-version: 1.27.5
           cache-dependency-path: core/go.sum
 
       # The same commit always builds to the same bytes, so anyone can rebuild

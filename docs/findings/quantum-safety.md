@@ -98,7 +98,7 @@ So nothing trusted fits in one piece with useful room while still looking random
 to a public key) using its MLKEM768-X25519 KEM, which is X-Wing, with HKDF-SHA256 and
 ChaCha20-Poly1305 as for compact addresses ([inbox4.go](../../core/transfer/inbox4.go)).
 The owner opens it with Go's `crypto/hpke` (new in Go 1.26; Slynk builds with Go
-1.27.2). A hybrid stays safe while either half holds: ML-KEM against a future quantum
+1.27.5). A hybrid stays safe while either half holds: ML-KEM against a future quantum
 computer, X25519 against a flaw found in the much younger ML-KEM. No new dependency was
 needed.
 

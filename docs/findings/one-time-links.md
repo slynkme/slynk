@@ -193,7 +193,7 @@ standard library and [core/keyserver](../../core/keyserver/) alone, with the com
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go -C core build -trimpath -buildvcs=false -ldflags="-s -w -buildid=" -o keyserver ./cmd/keyserver
 ```
 
-With Go 1.27.2, separate builds of the same commit give byte-identical programs, so anyone
+With Go 1.27.5, separate builds of the same commit give byte-identical programs, so anyone
 can confirm what a commit builds to. That isn't proof of what runs: no outside check can
 prove which program a server runs, and Slynk publishes no checksum or commit for the
 program the live key server runs.

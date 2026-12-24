@@ -43,13 +43,13 @@ jobs:
       # The versions deploy.yml builds the site with.
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          node-version: 24.22.1
+          node-version: 24.24.0
           cache: npm
           cache-dependency-path: web/package-lock.json
 
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
-          go-version: 1.27.2
+          go-version: 1.27.5
           cache-dependency-path: core/go.sum
 
       - name: Build
@@ -85,7 +85,7 @@ jobs:
             cat release/SHA256SUMS.txt
             echo '```'
             echo
-            echo "To rebuild them: check out $commit, then \`npm ci && npm run build:deploy\` in web/ and \`lab/run-locally/package.sh web/dist OUT\`, with Node 24.22.1 and Go 1.27.2."
+            echo "To rebuild them: check out $commit, then \`npm ci && npm run build:deploy\` in web/ and \`lab/run-locally/package.sh web/dist OUT\`, with Node 24.24.0 and Go 1.27.5."
             if [ "$PUBLIC" = true ]; then
               echo
               echo "Each download has GitHub's signed build record, naming this repository, its release workflow and the commit. With GitHub's \`gh\` command: \`gh attestation verify slynk.exe --repo $GITHUB_REPOSITORY\`."

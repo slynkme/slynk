@@ -79,7 +79,7 @@ worked example. See
 
 ## Quick start
 
-You need [Go](https://go.dev/dl/) 1.26 or newer (the site is built with 1.27.2) and
+You need [Go](https://go.dev/dl/) 1.26 or newer (the site is built with 1.27.5) and
 [Node.js](https://nodejs.org/) 24.
 
 ```bash
